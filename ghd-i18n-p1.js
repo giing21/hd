@@ -4,6 +4,7 @@
   G.I18N_P1=[
     ["AI HD Video & Anti-Burik","AI HD Video & Anti-Blur Studio"],
     ["Optimalkan video anti-burik & anti-lag untuk WhatsApp, Reels, dan TikTok langsung di browser HP tanpa root.","Enhance & transcode crisp 60FPS videos for WhatsApp, Reels, and TikTok directly on your device GPU."],
+    ["1. Pilih Video dari Galeri (MP4 / MOV / WebM)","1. Select Video from Gallery (MP4 / MOV / WebM)"],
     ["1. Pilih Video dari Galeri","1. Select Video from Gallery"],
     ["Tap di sini untuk pilih video","Tap here to select video"],
     ["Auto-Deteksi AZ / WA / TikTok / IG / FB / CapCut • Maks 150 MB","Auto-Detect AZ / WA / TikTok / IG / FB / CapCut • Max 150 MB"],
