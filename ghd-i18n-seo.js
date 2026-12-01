@@ -47,7 +47,7 @@
   };
 
   G.renderSeoLang = function (lang) {
-    var box = document.getElementById("ghd_seo_article");
+    var box = document.getElementById("ghd_seo_article") || document.querySelector(".ghd-seo-wrap, .ghd-seo-sec");
     if (!box) return;
     var d = DATA[lang === "en" ? "en" : "id"];
     var liHtml = d.list.map(function (t) { return "<li>" + t + "</li>"; }).join("");
