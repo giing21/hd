@@ -3,7 +3,7 @@
   var G = window.GiingHD;
   if (!G || !G.dom) return;
 
-  var K_LANG = "ghd_lang_v16";
+  var K_LANG = "ghd_lang_v162";
   function detectDeviceLang() {
     var list = (navigator.languages && navigator.languages.length) ? Array.prototype.slice.call(navigator.languages) : [navigator.language || ""];
     var hasId = list.some(function (x) { return /^(id|ms|in)\b/i.test(String(x || "")); });
@@ -38,6 +38,8 @@
       mTitle: "Apply AI Recommended Settings?",
       mCancel: "Cancel",
       mApply: "Apply",
+      apiTitle: "Cloud AI Collaboration (Gemini Vision • Optional)",
+      apiDesc: "Send 1 tiny frame (~15 KB) for pro auto-analysis. Rendering stays local on GPU.",
       apiKeyPh: "Paste Gemini API Key (AIza...)",
       lbl: {
         platformPreset: "Upload Target (Social Media Sweet Spot)",
@@ -76,8 +78,7 @@
         keepColor: ["Preserve Original Editor Colors (CapCut / VN)", "Lock 100% original color LUT without contrast shifts"],
         strictCbr: ["Strict CBR Mode (Keep Off for Best VBR)", "VBR is sharper & stall-free; CBR only for constant bitrate"],
         ttIos: ["iPhone TikTok Compatibility Mode (iOS)", "Lock avc1 L4.2, max 1920px, 60fps & 13M VBR (for iPhone upload)"],
-        vramOn: ["AI Virtual RAM Swap (Android/iOS Boost)", ""],
-        apiOn: ["Cloud AI Collaboration (Gemini Vision • Optional)", "Send 1 tiny frame (~15 KB) for pro auto-analysis. Rendering stays local on GPU."]
+        vramOn: ["AI Virtual RAM Swap (Android/iOS Boost)", ""]
       }
     },
     id: {
@@ -96,6 +97,8 @@
       mTitle: "Gunakan Setelan Terbaik AI?",
       mCancel: "Batal",
       mApply: "Gunakan",
+      apiTitle: "Kolaborasi AI Cloud (Gemini Vision • Opsional)",
+      apiDesc: "Kirim 1 frame kecil (~15 KB) untuk auto-analisis pro. Render tetap lokal di GPU HP.",
       apiKeyPh: "Tempel Gemini API Key (AIza...)",
       lbl: {
         platformPreset: "Tujuan Upload (Sweet Spot Sosmed)",
@@ -134,8 +137,7 @@
         keepColor: ["Jaga Warna Asli Editor (CapCut / AM / VN)", "Kunci 100% LUT warna asli tanpa perubahan kontras"],
         strictCbr: ["Mode CBR Strict (Biarkan Mati untuk VBR)", "VBR lebih tajam & anti-macet; CBR hanya jika butuh bitrate konstan"],
         ttIos: ["Khusus Kompatibilitas TikTok iPhone (iOS)", "Kunci avc1 L4.2, sisi panjang maks 1920px, 60fps & 13M VBR (khusus upload iPhone)"],
-        vramOn: ["AI Virtual RAM Swap (Android/iOS Boost)", ""],
-        apiOn: ["Kolaborasi AI Cloud (Gemini Vision • Opsional)", "Kirim 1 frame kecil (~15 KB) untuk auto-analisis pro. Render tetap lokal di GPU HP."]
+        vramOn: ["AI Virtual RAM Swap (Android/iOS Boost)", ""]
       }
     }
   };
@@ -159,13 +161,13 @@
         .replace(/Anti-Spam Pro \(4 Lapis\):/g, "Anti-Spam Pro (4-Layer):").replace(/hari ini/g, "today").replace(/Maks /g, "Max ")
         .replace(/Bitrate Ideal:/g, "Ideal Bitrate:").replace(/Output Aktual:/g, "Actual Output:").replace(/Dibatasi TikTok iOS/g, "TikTok iOS Limit")
         .replace(/Virtual RAM OPFS Aktif \(Hemat RAM Fisik/g, "Virtual RAM OPFS Active (Save Physical RAM")
-        .replace(/Disimpan lokal di browser kamu saja\./g, "Saved locally in your browser only.");
+        .replace(/Disimpan lokal di browser kamu saja\./g, "Saved locally in your browser only.").replace(/AI Lokal aktif \(API dilewati\)/g, "Local AI active (API skipped)");
     } else {
       s = s.replace(/Graphics:/g, "Grafis:").replace(/Profile:/g, "Profil:").replace(/GPU &amp; FPS asleep before render/g, "GPU &amp; FPS tidur sebelum render")
         .replace(/Anti-Spam Pro \(4-Layer\):/g, "Anti-Spam Pro (4 Lapis):").replace(/today/g, "hari ini").replace(/Max /g, "Maks ")
         .replace(/Ideal Bitrate:/g, "Bitrate Ideal:").replace(/Actual Output:/g, "Output Aktual:").replace(/TikTok iOS Limit/g, "Dibatasi TikTok iOS")
         .replace(/Virtual RAM OPFS Active \(Save Physical RAM/g, "Virtual RAM OPFS Aktif (Hemat RAM Fisik")
-        .replace(/Saved locally in your browser only\./g, "Disimpan lokal di browser kamu saja.");
+        .replace(/Saved locally in your browser only\./g, "Disimpan lokal di browser kamu saja.").replace(/Local AI active \(API skipped\)/g, "AI Lokal aktif (API dilewati)");
     }
     if (el.innerHTML !== s) el.innerHTML = s;
   }
@@ -194,7 +196,6 @@
     var mt = G.root.querySelector(".ghd-m-title"); if (mt) mt.textContent = d.mTitle;
     if (G.dom.modalCancel) G.dom.modalCancel.textContent = d.mCancel;
     if (G.dom.modalApply) G.dom.modalApply.textContent = d.mApply;
-    var ak = document.getElementById("ghd_apiKey"); if (ak) ak.placeholder = d.apiKeyPh;
 
     Object.keys(d.lbl).forEach(function (k) {
       var el = document.querySelector('label[for="ghd_' + k + '"]');
@@ -208,10 +209,19 @@
     Object.keys(d.tgl).forEach(function (k) {
       var inp = document.getElementById("ghd_" + k), box = inp && inp.parentNode;
       if (!box) return;
-      var t = box.querySelector("strong,b"), sm = box.querySelector("small,div");
+      var t = box.querySelector("strong,b"), sm = box.querySelector("small");
       if (t) t.textContent = d.tgl[k][0];
       if (sm && d.tgl[k][1]) sm.textContent = d.tgl[k][1];
     });
+
+    var apiOn = document.getElementById("ghd_apiOn"), apiBox = apiOn && apiOn.closest ? apiOn.closest(".ghd-fbox") : null;
+    if (apiBox) {
+      var aStrong = apiBox.querySelector("strong");
+      if (aStrong) aStrong.textContent = d.apiTitle;
+      if (apiBox.children[1]) apiBox.children[1].textContent = d.apiDesc;
+    }
+    var ak = document.getElementById("ghd_apiKey"); if (ak) ak.placeholder = d.apiKeyPh;
+
     ["ghd_devBar", "ghd_pwrBar", "ghd_quotaBar", "ghd_bpsAdvice", "ghd_vramSt", "ghd_apiSt"].forEach(function (id) {
       swapTxt(document.getElementById(id), isEn);
     });
