@@ -1,0 +1,58 @@
+name: Auto Verify & Purge jsDelivr
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '**.js'
+      - '**.css'
+  workflow_dispatch:
+
+jobs:
+  verify-cdn:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+
+      - name: Cek Syntax JS, Purge Cache & Verifikasi Link jsDelivr
+        run: |
+          BRANCH="${GITHUB_REF_NAME:-main}"
+          REPO="giing21/hd"
+          FAILED=0
+
+          echo "### Hasil Verifikasi jsDelivr ($REPO@$BRANCH)" >> "$GITHUB_STEP_SUMMARY"
+          echo "| File | Syntax | Cache Purge | Link CDN |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+
+          FILES=$(find . -maxdepth 3 -type f \( -name "*.js" -o -name "*.css" \) ! -path "./.git/*" | sed 's|^\./||' | sort)
+
+          for FILE in $FILES; do
+            SYNTAX="OK"
+            if [[ "$FILE" == *.js ]]; then
+              if ! node --check "$FILE" 2>/dev/null; then
+                SYNTAX="ERROR (Kode Terpotong/Rusak)"
+                FAILED=1
+              fi
+            fi
+
+            PURGE_URL="https://purge.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
+            PURGE_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$PURGE_URL")
+
+            sleep 1
+            CDN_URL="https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
+            CDN_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${CDN_URL}?t=$(date +%s)")
+
+            if [ "$CDN_CODE" != "200" ]; then
+              FAILED=1
+            fi
+
+            echo "| \`$FILE\` | $SYNTAX | HTTP $PURGE_CODE | HTTP $CDN_CODE — [Buka]($CDN_URL) |" >> "$GITHUB_STEP_SUMMARY"
+            echo "[$FILE] Syntax=$SYNTAX | Purge=$PURGE_CODE | CDN=$CDN_CODE -> $CDN_URL"
+          done
+
+          if [ "$FAILED" -ne 0 ]; then
+            echo "Ada file yang gagal verifikasi atau syntax error! Cek ringkasan di tab Actions."
+            exit 1
+          fi
+          
