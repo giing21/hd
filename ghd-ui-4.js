@@ -2,7 +2,7 @@
   "use strict";
   var G = window.GiingHD;
   if (!G || !G.dom || !G.dom.platformPreset) return;
-  var dom = G.dom, st = G.state, fn = G.fn, flt = G.filterState;
+  var dom = G.dom, st = G.state, fn = G.fn, flt = G.filterState, pickSeq = 0;
 
   function updateBps() {
     if (!dom.bpsAdvice) return;
@@ -34,14 +34,11 @@
     updateBps();
   }
 
-  dom.platformPreset.addEventListener("change", function () { var p = G.PRESETS[dom.platformPreset.value]; if (p) { applyP(p); fn.alert(dom.statusAlert, "Preset: " + p.name); } });
+  dom.platformPreset.addEventListener("change", function () { var p = G.PRESETS[dom.platformPreset.value]; if (p) applyP(p); });
   dom.resMode.addEventListener("change", function () { dom.platformPreset.value = "custom"; updateBps(); });
   dom.bitrateMode.addEventListener("change", function () { dom.platformPreset.value = "custom"; updateBps(); });
   dom.engineMode.addEventListener("change", updateBps);
-  dom.fpsMode.addEventListener("change", function () {
-    dom.platformPreset.value = "custom"; updateBps();
-    fn.alert(dom.statusAlert, parseInt(dom.fpsMode.value, 10) > 60 ? "Info: WA/TikTok/Reels max 60 FPS. 90/120 FPS untuk galeri lokal." : "");
-  });
+  dom.fpsMode.addEventListener("change", function () { dom.platformPreset.value = "custom"; updateBps(); });
   dom.flowMode.addEventListener("change", function () { if (dom.flowMode.value === "ai60" && parseInt(dom.fpsMode.value, 10) < 60) { dom.fpsMode.value = "60"; updateBps(); } });
   if (dom.aaToggle) dom.aaToggle.addEventListener("change", function () { dom.engineMode.dispatchEvent(new Event("change")); });
 
@@ -73,7 +70,8 @@
     dom.autoModal.classList.add("show");
   }
 
-  async function buildRec(file, sc) {
+  async function buildRec(file, sc, seq) {
+    if (seq !== pickSeq) return;
     var w = st.meta.w, h = st.meta.h, dur = Math.max(st.meta.dur, 0.5);
     var mbps = (file.size * 8) / (dur * 1e6), mp = Math.max((w * h) / 1e6, 0.2), mpm = mbps / mp, sh = Math.min(w, h);
     var src = G.detectSource ? G.detectSource(file, st.meta) : { id: "gen", label: "General", preset: "reels_60", fltId: 1, aa: true, stab: "off", flow: "0", keepColor: false, aiRt: true, note: "" };
@@ -96,6 +94,7 @@
     if (G.aiApi && G.aiApi.enabled() && sc && sc.snapB64) {
       dom.metaQual.textContent = "Gemini Vision...";
       var gRes = await G.aiApi.analyze(file, st.meta, src, sc.snapB64);
+      if (seq !== pickSeq) return;
       if (gRes) {
         if (typeof gRes.fltId === "number" && gRes.fltId >= 0 && gRes.fltId <= 4) cfg.fltId = gRes.fltId;
         if (typeof gRes.aa === "boolean") cfg.aa = gRes.aa;
@@ -127,6 +126,7 @@
 
   function onFile(file) {
     if (st.job) return;
+    var mySeq = ++pickSeq;
     fn.alert(dom.statusAlert, ""); dom.autoModal.classList.remove("show");
     if (!file || !file.type || file.type.indexOf("video") !== 0) { fn.alert(dom.statusAlert, "Select a valid video file."); return; }
     fn.unloadPreview(); fn.unloadResult(); dom.resultCard.classList.remove("show");
@@ -137,7 +137,8 @@
 
     var handled = false, metaTm = 0;
     function proceed() {
-      if (handled) return; handled = true; clearTimeout(metaTm);
+      if (handled || mySeq !== pickSeq) return;
+      handled = true; clearTimeout(metaTm);
       st.meta.w = dom.previewVideo.videoWidth || 1080;
       st.meta.h = dom.previewVideo.videoHeight || 1920;
       st.meta.dur = (isFinite(dom.previewVideo.duration) && dom.previewVideo.duration > 0) ? dom.previewVideo.duration : 10;
@@ -145,25 +146,19 @@
       var gErr = G.guard ? G.guard.checkFile(file, st.meta.dur) : "";
       if (gErr) { fn.unloadPreview(); fn.alert(dom.statusAlert, gErr); return; }
       if (file.size >= 30 * 1048576) fn.unloadPreview(); else dom.previewBox.classList.add("show");
-      if (G.scanVideo1s) G.scanVideo1s(file, st.meta, function (sc) { buildRec(file, sc); });
-      else buildRec(file, null);
+      if (G.scanVideo1s) G.scanVideo1s(file, st.meta, function (sc) { buildRec(file, sc, mySeq); });
+      else buildRec(file, null, mySeq);
     }
 
-    // Pasang listener SEBELUM src & load() + fallback 2.5s agar 100% muncul di upload pertama!
     dom.previewVideo.onloadedmetadata = proceed;
-    dom.previewVideo.onerror = function () { if (!handled) { clearTimeout(metaTm); fn.unloadPreview(); fn.alert(dom.statusAlert, "Failed to read video."); } };
+    dom.previewVideo.onerror = function () { if (!handled && mySeq === pickSeq) { clearTimeout(metaTm); fn.unloadPreview(); fn.alert(dom.statusAlert, "Failed to read video."); } };
     metaTm = setTimeout(proceed, 2500);
     dom.previewVideo.src = st.previewUrl;
     dom.previewVideo.load();
   }
 
-  dom.videoInput.addEventListener("change", function (e) {
-    var f = e.target.files && e.target.files[0];
-    if (f) onFile(f);
-    try { e.target.value = ""; } catch (x) { }
-  });
+  dom.videoInput.addEventListener("change", function (e) { var f = e.target.files && e.target.files[0]; if (f) onFile(f); try { e.target.value = ""; } catch (x) { } });
   dom.uploadZone.addEventListener("dragover", function (e) { e.preventDefault(); dom.uploadZone.classList.add("over"); });
   dom.uploadZone.addEventListener("dragleave", function () { dom.uploadZone.classList.remove("over"); });
   dom.uploadZone.addEventListener("drop", function (e) { e.preventDefault(); dom.uploadZone.classList.remove("over"); if (e.dataTransfer.files[0]) onFile(e.dataTransfer.files[0]); });
 })();
-      
