@@ -64,11 +64,17 @@
     } catch (e) { }
   }
 
+  // Hanya pasang beforeunload saat render berlangsung agar halaman 100% lolos bfcache PageSpeed!
+  function onBeforeUnload(e) {
+    setLock(false);
+    if (G.state && G.state.job && G.state.job.active) { e.preventDefault(); e.returnValue = ""; }
+  }
+
   function refreshUi() {
     var bar = G.dom.quotaBar; if (!bar) return;
     var q = loadQ(), rem = Math.max(0, CFG.maxDay - q.count);
     var cd = Math.max(0, Math.ceil((q.last + cdSec(q) * 1000 - Date.now()) / 1000));
-    var col = rem === 0 ? "#fca5a5" : (rem <= 2 ? "#fde68a" : "#22c55e");
+    var col = rem === 0 ? "#fca5a5" : (rem <= 2 ? "#fde68a" : "#4ade80");
     bar.innerHTML = "Anti-Spam Pro (4 Lapis): <b style='color:" + col + ";'>" + rem + "/" + CFG.maxDay + " hari ini</b> • Maks " + CFG.maxMB + " MB" + (cd > 0 ? " • Tunggu <b>" + cd + "d</b>" : "");
     if (cd > 0 && !coolTimer) {
       coolTimer = setInterval(function () {
@@ -104,7 +110,6 @@
       if (CFG.turnstileSiteKey && !tsToken) return "Selesaikan verifikasi keamanan dulu.";
       return "";
     },
-    // Micro Proof-of-Work anti-bot ringan saat beban tinggi / terdeteksi spam cancel
     challenge: function () {
       var q = loadQ();
       if (q.ab === 0 && q.count < 4) return Promise.resolve();
@@ -114,21 +119,19 @@
         setTimeout(resolve, 40);
       });
     },
-    lock: function () { startAt = Date.now(); setLock(true); },
+    lock: function () {
+      startAt = Date.now(); setLock(true);
+      window.addEventListener("beforeunload", onBeforeUnload);
+    },
     beat: function () { setLock(true); },
     finish: function (ok, wasCancel) {
       setLock(false);
+      window.removeEventListener("beforeunload", onBeforeUnload);
       var q = loadQ();
       if (ok) { q.count += 1; q.last = Date.now(); q.ab = Math.max(0, (q.ab || 0) - 1); saveQ(q); }
       else if (wasCancel && startAt && (Date.now() - startAt) < 6000) { q.ab = Math.min(4, (q.ab || 0) + 1); q.last = Date.now(); saveQ(q); }
       refreshUi();
     }
   };
-
-  window.addEventListener("beforeunload", function (e) {
-    setLock(false);
-    if (G.state && G.state.job && G.state.job.active) { e.preventDefault(); e.returnValue = ""; }
-  });
   refreshUi();
 })();
-      
