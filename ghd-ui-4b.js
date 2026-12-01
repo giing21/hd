@@ -2,6 +2,7 @@
   "use strict";
   var G=window.GiingHD;if(!G||!G.dom)return;
   var dom=G.dom,st=G.state,fn=G.fn;
+  function tr(i,e){return G.i18n?G.i18n.t(i,e):i;}
   G.uiRec={
     open:function(){
       if(!st.rec)return;
@@ -27,9 +28,8 @@
       dom.metaBps.textContent=mbps.toFixed(1)+" Mbps";dom.metaSource.textContent=src.label;dom.metaQual.textContent=tag;
       if(G.updateBps)G.updateBps();
       st.rec={key:src.preset,cfg:cfg,srcLabel:src.label,badge:badge,reason:reason};
-      if(st.supported){if(G.engReady)dom.renderBtn.disabled=false;else dom.renderBtn.textContent=G.i18n?G.i18n.t("Menyiapkan Mesin...","Loading Engine..."):"Loading Engine...";}
+      if(st.supported){if(G.engReady){dom.renderBtn.disabled=false;fn.resetBtn();}else{dom.renderBtn.textContent=tr("Menyiapkan Mesin...","Loading Engine...");setTimeout(function(){if(!G.engReady&&st.file===file)fn.alert(dom.statusAlert,tr("Mesin belum termuat penuh. Muat ulang halaman jika tombol tetap terkunci.","Engine still loading. Reload page if locked."));},7000);}}
       G.uiRec.open();
     }
   };
 })();
-    
