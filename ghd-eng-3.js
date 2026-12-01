@@ -7,6 +7,8 @@
   var MM = { off: 0, balanced: 1, editor_keep: 2, ai_upscale: 3 };
   G.engReady = true;
 
+  function tr(idTxt, enTxt) { return G.i18n ? G.i18n.t(idTxt, enTxt) : idTxt; }
+
   dom.cancelBtn.addEventListener("click", function () {
     if (!st.job) return;
     st.job.canceled = true;
@@ -15,12 +17,12 @@
     if (G.boost) G.boost.setActive(false);
     if (G.guard) G.guard.finish(false, true);
     dom.progressWrap.classList.remove("show"); fn.resetBtn();
-    fn.alert(dom.statusAlert, "Proses render dibatalkan.");
+    fn.alert(dom.statusAlert, tr("Proses render dibatalkan.", "Render process canceled."));
   });
 
   dom.renderBtn.addEventListener("click", function () {
     if (!st.file || st.job || !st.supported) return;
-    if (typeof Mp4Muxer === "undefined") { fn.alert(dom.statusAlert, "Library MP4 sedang dimuat, tunggu 2 detik."); return; }
+    if (typeof Mp4Muxer === "undefined") { fn.alert(dom.statusAlert, tr("Library MP4 sedang dimuat, tunggu 2 detik.", "MP4 library loading, wait 2s.")); return; }
     if (G.guard) { var ge = G.guard.canStart(); if (ge) { fn.alert(dom.statusAlert, ge); return; } }
     dom.autoModal.classList.remove("show");
     runRender(false);
@@ -51,9 +53,9 @@
     var hdrOn = (dom.hdrToggle && dom.hdrToggle.checked) || mCfg.wdrLocal;
     var sh = st.meta.sharpAuto || 0.55, wall0 = performance.now(), curPct = 2;
 
-    dom.renderBtn.disabled = true; dom.renderBtn.textContent = "Sedang Memproses...";
+    dom.renderBtn.disabled = true; dom.renderBtn.textContent = tr("Sedang Memproses...", "Processing...");
     dom.cancelBtn.classList.add("show"); dom.videoInput.disabled = true; dom.progressWrap.classList.add("show");
-    fn.progress(2, "0 dtk • Sedang diproses");
+    fn.progress(2, "0s • " + tr("Sedang diproses", "Processing"));
 
     var job = { active: true, canceled: false, abortOffline: false, gpuLost: false, gov: null, uiTick: null, wd: null, rafId: null, vfcId: null, gpu: null, cpu: null, video: null, videoUrl: null, vDec: null, vEnc: null, aEnc: null, wakeLock: null };
     st.job = job; var pg = null;
@@ -63,14 +65,14 @@
 
     job.uiTick = setInterval(function () {
       if (!job.active) return;
-      if (!G.boost || !G.boost.isScrolling()) fn.progress(curPct, fn.fmtDur((performance.now() - wall0) / 1000) + " • Sedang diproses");
+      if (!G.boost || !G.boost.isScrolling()) fn.progress(curPct, fn.fmtDur((performance.now() - wall0) / 1000) + " • " + tr("Sedang diproses", "Processing"));
       if (G.guard) G.guard.beat();
     }, 1000);
 
     try {
       var safeL42 = mCfg.iosTikTok || (mCfg.mode === "enhanced" && (d.w * d.h) <= 2211840);
       var vCfg = await T.pickV(d.w, d.h, fps, bps, cbr, safeL42);
-      if (!vCfg) throw new Error("Encoder H.264 tidak mendukung resolusi/FPS ini.");
+      if (!vCfg) throw new Error(tr("Encoder H.264 tidak mendukung resolusi/FPS ini.", "H.264 encoder does not support this resolution/FPS."));
       if (!job.active) return;
 
       curPct = 6;
@@ -90,7 +92,6 @@
       }
 
       var gpu = (!safeRetry && G.createWebGPU) ? await G.createWebGPU(d.w, d.h, function () { if (gov) gov.onGpuLost(); }) : null;
-      // Fix Memory Leak: jika dibatalkan selama await createWebGPU, segera lepas GPU
       if (!job.active) { if (gpu && gpu.destroy) gpu.destroy(); if (pg) pg.clear(); return; }
       if (!gpu) gpu = G.createGPU(d.w, d.h);
       var cpu = G.createCpuEngine ? G.createCpuEngine(stab, flw > 0 || aiRt, st.meta.w, st.meta.h) : { push: function () { return { x: 0, y: 0, zoom: 1, cut: false }; }, destroy: function () { } };
@@ -112,7 +113,7 @@
           onNudge: function (n) {
             pz = false;
             if (job.video && !job.video.ended) { try { job.video.currentTime = Math.min(st.meta.dur - 0.05, job.video.currentTime + 0.05); job.video.play().catch(function () { }); } catch (e) { } }
-            fn.alert(dom.statusAlert, "AI Auto-Fix: melanjutkan frame macet (" + n + "/3)...");
+            fn.alert(dom.statusAlert, "AI Auto-Fix (" + n + "/3)...");
           },
           onFatal: function () { if (rejectRt) rejectRt(new Error("STALL")); }
         });
@@ -136,9 +137,11 @@
         if (!f0) { f0 = true; t0 = pT = mt; gpu.upload(src); ss = cpu.push(src); slot(0, 1, 0); idx = 1; }
         else if (mt > pT + 0.0005) {
           gpu.upload(src); ss = cpu.push(src);
-          var rP = pT - t0, rC = mt - t0, sp = rC - rP, lim = Math.max(8, Math.ceil(fps / 4)), lp = 0;
+          var rP = pT - t0, rC = mt - t0, sp = rC - rP, lim = Math.min(8, Math.ceil(fps / 6)), lp = 0;
           var effFlw = (isAi60 && sp <= (1.15 / fps)) ? 0 : flw;
           while ((idx / fps) <= rC + 0.0002 && lp < lim) { slot(idx, sp > 0.0001 ? Math.max(0, Math.min(1, ((idx / fps) - rP) / sp)) : 1, effFlw); idx++; lp++; }
+          // Smart VFR Gap-Skip: jika rekaman layar diam panjang, lompati frame identik agar tidak fast-forward burst
+          if ((idx / fps) < rC - (1 / fps)) idx = Math.floor(rC * fps);
           pT = mt;
         }
         if (st.meta.dur > 0) curPct = Math.min(95, 10 + Math.round((mt / st.meta.dur) * 85));
@@ -154,7 +157,7 @@
         vid.style.cssText = "position:fixed;width:2px;height:2px;opacity:.001;pointer-events:none;left:-9999px;top:0;";
         document.body.appendChild(vid);
         var vu = URL.createObjectURL(st.file); job.video = vid; job.videoUrl = vu; vid.src = vu;
-        await new Promise(function (ok, ko) { vid.onloadeddata = ok; vid.onerror = function () { ko(new Error("Video gagal dimuat.")); }; vid.load(); });
+        await new Promise(function (ok, ko) { vid.onloadeddata = ok; vid.onerror = function () { ko(new Error("Video load error.")); }; vid.load(); });
         if (!job.active) return;
 
         var curR = (Math.max(d.w, d.h) >= 2400 || fps >= 90) ? Math.min(dev.initRate, 0.75) : dev.initRate, calm = 0;
@@ -184,10 +187,10 @@
         };
         await new Promise(function (ok, ko) {
           resolveRt = ok; rejectRt = ko;
-          vid.onended = ok; vid.onerror = function () { ko(new Error("Decoder berhenti.")); };
+          vid.onended = ok; vid.onerror = function () { ko(new Error("Decoder stopped.")); };
           if (vid.requestVideoFrameCallback) job.vfcId = vid.requestVideoFrameCallback(onF);
           else job.rafId = requestAnimationFrame(function (t) { onF(t, null); });
-          vid.play().catch(function () { ko(new Error("Klik Mulai Render sekali lagi.")); });
+          vid.play().catch(function () { ko(new Error("Tap Start Render again.")); });
         });
       }
 
@@ -212,14 +215,14 @@
         st.resultUrl = URL.createObjectURL(blob);
         var dt = new Date(), tg = (dt.getHours() < 10 ? "0" : "") + dt.getHours() + (dt.getMinutes() < 10 ? "0" : "") + dt.getMinutes();
         var wm = "giing.mobie.in_" + (mCfg.iosTikTok ? "TikTok_iOS_" : "HD_") + Math.min(d.w, d.h) + "p_" + fps + "fps_" + tg + ".mp4";
-        fn.progress(100, fn.fmtDur(totW) + " • Selesai");
+        fn.progress(100, fn.fmtDur(totW) + " • " + tr("Selesai", "Done"));
         dom.resOrigSize.textContent = fn.bytes(st.file.size); dom.resNewSize.textContent = fn.bytes(blob.size);
         dom.resSpec.textContent = (idx / df).toFixed(1) + " FPS • " + d.w + "x" + d.h + " • " + ((tot * 8) / (df * 1e6)).toFixed(1) + "M";
         dom.resFormat.textContent = (gpu.isWebGPU ? "WebGPU" : (usedOff ? "Turbo" : "RT")) + (swMB > 0 ? " • VRAM " + swMB + "M" : "") + " • " + (aud.cfg ? aud.cfg.label : "Mute") + " • " + fn.fmtDur(totW);
         dom.downloadBtn.href = st.resultUrl; dom.downloadBtn.download = wm;
         dom.downloadBtn.style.cssText = "overflow-wrap:anywhere;word-break:break-word;line-height:1.35;";
         dom.downloadBtn.innerHTML = 'Download MP4 HD (' + fn.bytes(blob.size) + ')<span style="display:block;font-size:11px;font-weight:600;opacity:.85;margin-top:2px;">' + wm + "</span>";
-        if (aud.skipped) fn.alert(dom.statusAlert, "Catatan: Video selesai, audio dilewati (format non-MP4 >48 MB atau tanpa audio).");
+        if (aud.skipped) fn.alert(dom.statusAlert, tr("Video selesai, audio dilewati (non-MP4 >48 MB / tanpa audio).", "Video done, audio skipped (non-MP4 >48MB or silent)."));
         dom.resultCard.classList.add("show"); fn.resetBtn(); dom.resultCard.scrollIntoView({ behavior: "smooth" });
       }, 220);
     } catch (er) {
@@ -229,14 +232,13 @@
       if (G.boost) G.boost.setActive(false);
       fn.cleanup(job);
       if (!cnl && !safeRetry) {
-        fn.alert(dom.statusAlert, "AI Auto-Fix: beralih ke Mode Stabil WebGL2 VBR...");
+        fn.alert(dom.statusAlert, "AI Auto-Fix: Safe WebGL2 VBR...");
         setTimeout(function () { runRender(true); }, 350);
         return;
       }
       if (G.guard) G.guard.finish(false, false);
       dom.progressWrap.classList.remove("show"); fn.resetBtn();
-      if (!cnl) fn.alert(dom.statusAlert, er && er.message ? er.message : "Render gagal. Coba turunkan resolusi.");
+      if (!cnl) fn.alert(dom.statusAlert, er && er.message ? er.message : tr("Render gagal. Coba turunkan resolusi.", "Render failed. Try lowering resolution."));
     }
   }
 })();
-      
