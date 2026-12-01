@@ -27,6 +27,9 @@
     ["Bitrate Ideal:","Ideal Bitrate:"],["Output Aktual:","Actual Output:"],
     ["Dibatasi TikTok iOS","TikTok iOS Limit"],
     ["Virtual RAM OPFS Aktif (Hemat RAM Fisik","Virtual RAM OPFS Active (Save Physical RAM"],
-    ["AI Lokal aktif (API dilewati)","Local AI active (API skipped)"]
+    ["Virtual RAM Mode Blob Offload Aktif (Kompatibel Semua HP)","Virtual RAM Blob Offload Active (All Devices)"],
+    ["AI Lokal aktif (API dilewati)","Local AI active (API skipped)"],
+    ["Preview GPU: Asli vs Hasil (Slider)","GPU Preview: Original vs Result (Slider)"],
+    ["Ambil Frame","Grab Frame"],["Tutup","Close"]
   ];
 })();
