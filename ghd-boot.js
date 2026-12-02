@@ -1,7 +1,7 @@
 (function(){
   var B=window.GhdBoot;if(!B)return;
   var sA=["/hd/ghd-ui-1.js","/hd/ghd-ui-2.js","/hd/ghd-ui-3.js","/hd/ghd-i18n-p1.js","/hd/ghd-i18n-p2.js","/hd/ghd-i18n-p3.js","/hd/ghd-i18n.js","/hd/ghd-i18n-seo.js","/hd/ghd-device.js","/hd/ghd-guard.js","/hd/ghd-game-boost.js","/hd/ghd-vram.js","/hd/ghd-source-ai.js","/hd/ghd-ai-api.js","/hd/ghd-ai-scan.js","/hd/ghd-ui-4b.js","/hd/ghd-ui-4.js","/hd/ghd-methods.js"];
-  var sB=["/hd/ghd-ai-gov.js","/hd/ghd-motion.js","/hd/ghd-cpu-worker.js","/hd/ghd-gpu-1.js","/hd/ghd-gpu-2.js","/hd/ghd-gpu-3.js","/hd/ghd-webgpu.js","/hd/ghd-eng-1.js","/hd/ghd-faststart.js","/hd/ghd-decoder-2.js","/hd/ghd-decoder.js","/hd/ghd-recover.js","/hd/ghd-eng-2b.js","/hd/ghd-eng-2.js","/hd/ghd-eng-3b.js","/hd/ghd-eng-3c.js","/hd/ghd-eng-3a.js","/hd/ghd-eng-3.js","/hd/ghd-preview-2.js","/hd/ghd-preview.js"];
+  var sB=["/hd/ghd-ai-gov.js","/hd/ghd-motion.js","/hd/ghd-cpu-worker.js","/hd/ghd-gpu-1.js","/hd/ghd-gpu-2.js","/hd/ghd-gpu-3.js","/hd/ghd-webgpu.js","/hd/ghd-eng-1.js","/hd/ghd-faststart.js","/hd/ghd-decoder-2.js","/hd/ghd-decoder.js","/hd/ghd-recover.js","/hd/ghd-eng-2b.js","/hd/ghd-eng-2.js","/hd/ghd-eng-3b.js","/hd/ghd-eng-3c.js","/hd/ghd-eng-3a.js","/hd/ghd-eng-3.js","/hd/ghd-preview-2.js","/hd/ghd-preview.js","/hd/ghd-live-1.js","/hd/ghd-live-2.js","/hd/ghd-live-ui.js"];
   var bOn=false,evts=["pointerdown","touchstart","click","keydown","scroll","dragover","change"];
   function bootB(){
     if(bOn)return;bOn=true;
@@ -17,7 +17,7 @@
         if(!G)miss.push("GiingHD");
         else{
           if(G.updateBps)G.updateBps();
-          if(G.i18n&&G.i18n.apply)G.i18n.apply(G.i18n.lang());
+          if(G.i18n&&G.i18n.lang()==="en")G.i18n.apply("en");
           if(!G.createGPU)miss.push("gpu-3");
           if(!G.engTools||!G.engTools.encodeAudio)miss.push("eng-2");
           if(!G.engHelp||!G.engHelp.setupMux||!G.engHelp.rtLoop)miss.push("eng-3b");
@@ -33,7 +33,8 @@
     B.execChunked(sA,cA,function(fA){
       var G=window.GiingHD;
       if(fA||!G||!G.dom){B.showErr("UI load error. Reload page.");return;}
-      if(G.i18n&&G.i18n.apply)G.i18n.apply(G.i18n.lang());
+      G.bootADone=true;
+      if(G.i18n){if(G.i18n.lang()==="en")G.i18n.apply("en");else if(G.i18n.a11y)G.i18n.a11y(false);}
       evts.forEach(function(ev){window.addEventListener(ev,bootB,{once:true,passive:true});});
     });
   });
