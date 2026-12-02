@@ -9,6 +9,7 @@
     mux.finalize();if(pg.flushSwap)await pg.flushSwap();
     var tot=pg.size(),swMB=pg.swappedMB?pg.swappedMB():0,fsRes=G.fastStartBlob?await G.fastStartBlob(pg):{blob:pg.toBlob(),fast:false},blob=fsRes.blob;
     var df=Math.max(st.meta.dur||0,idx/fps,0.1),totW=(performance.now()-wall0)/1000;if(G.guard)G.guard.finish(true,false);
+    if(G.liveAI&&G.liveAI.learnRender)G.liveAI.learnRender(d.w,d.h,fps,df,totW);
     setTimeout(function(){
       st.resultUrl=URL.createObjectURL(blob);var dt=new Date(),tg=(dt.getHours()<10?"0":"")+dt.getHours()+(dt.getMinutes()<10?"0":"")+dt.getMinutes();
       var wm="giing.mobie.in_"+(mCfg.iosTikTok?"TikTok_iOS_":"HD_")+Math.min(d.w,d.h)+"p_"+fps+"fps_"+tg+".mp4";
