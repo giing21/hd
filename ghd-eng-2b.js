@@ -26,9 +26,9 @@
       var SL=4*1024*1024,startOff=0;
       if(G.decHelp&&G.decHelp.probe){
         var pr=await G.decHelp.probe(mp4,file,job,function(){return ready;});
-        if(!job.active)return null;
+        if(!job.active||!ready)return null;
         if(noAud)return{raw:false,packets:[],cfg:null,skipped:false};
-        if(ready&&!cfg)return null;
+        if(!cfg)return null;
         startOff=pr.fEnd;
         if(pr.jmp>1){var sk=mp4.seek(0,true);startOff=(sk&&typeof sk.offset==="number")?sk.offset:0;}
       }
