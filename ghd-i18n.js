@@ -15,8 +15,13 @@
   document.head.appendChild(st);
   var P=[].concat(G.I18N_P1||[],G.I18N_P2||[],G.I18N_P3||[],[[": Mati",": Off"]]);
   P.sort(function(a,b){return b[0].length-a[0].length;});
-  var head=G.root?G.root.querySelector(".ghd-head"):null,btn=null,busy=false,tm=0;
-  if(head){btn=document.createElement("button");btn.type="button";btn.className="ghd-lang-btn";head.appendChild(btn);btn.addEventListener("click",function(){var n=lang==="id"?"en":"id";try{localStorage.setItem(K,n);}catch(e){}apply(n);});}
+  var head=G.root?G.root.querySelector(".ghd-head"):null,btn=null,busy=false,tm=0,aTm=0;
+  if(head){
+    btn=document.createElement("button");btn.type="button";btn.className="ghd-lang-btn";
+    btn.textContent=lang==="en"?"EN • ID":"ID • EN";
+    head.appendChild(btn);
+    btn.addEventListener("click",function(){var n=lang==="id"?"en":"id";try{localStorage.setItem(K,n);}catch(e){}apply(n);});
+  }
   function a11y(en){
     try{document.documentElement.lang=en?"en":"id";}catch(e){}
     if(G.root&&!document.querySelector('main,[role="main"]'))G.root.setAttribute("role","main");
@@ -38,10 +43,10 @@
     var ak=document.getElementById("ghd_apiKey");if(ak)ak.placeholder=en?"Paste Gemini API Key (AIza...)":"Tempel Gemini API Key (AIza...)";
     if(G.FILTERS)for(var i=0;i<G.FILTERS.length;i++)G.FILTERS[i].desc=conv(G.FILTERS[i].desc,en);
     if(G.renderSeoLang)G.renderSeoLang(lang);
-    a11y(en);
-    setTimeout(function(){busy=false;},15);
+    clearTimeout(aTm);aTm=setTimeout(function(){a11y(en);},260);
+    setTimeout(function(){busy=false;},20);
   }
-  if(typeof MutationObserver!=="undefined"&&G.root)new MutationObserver(function(){if(busy)return;clearTimeout(tm);tm=setTimeout(function(){apply(lang);},55);}).observe(G.root,{childList:true,subtree:true,characterData:true});
-  G.i18n={lang:function(){return lang;},isEn:function(){return lang==="en";},t:function(i,e){return lang==="en"?e:i;},apply:apply};
-  apply(lang);
+  if(typeof MutationObserver!=="undefined"&&G.root)new MutationObserver(function(){if(busy||!G.bootADone)return;clearTimeout(tm);tm=setTimeout(function(){apply(lang);},140);}).observe(G.root,{childList:true,subtree:true});
+  G.i18n={lang:function(){return lang;},isEn:function(){return lang==="en";},t:function(i,e){return lang==="en"?e:i;},apply:apply,a11y:a11y};
+  if(lang==="en")apply("en");else setTimeout(function(){a11y(false);},120);
 })();
