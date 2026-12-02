@@ -23,11 +23,13 @@
     var curR=(Math.max(d.w,d.h)>=2400||fps>=90)?Math.min(dev.initRate,0.75):dev.initRate,calm=0,pz=false;vid.playbackRate=curR;
     function adapt(mt){
       if(!job.active||pz||vid.paused||vid.ended)return;if(st.meta.dur>0&&mt>st.meta.dur-1.5)return;
+      var hot=job.gov&&job.gov.level()>=2;
+      if(hot&&curR>0.55){curR=0.55;vid.playbackRate=curR;calm=0;}
       if(vEnc.encodeQueueSize>=qLim){
         calm=0;pz=true;vid.pause();if(curR>0.5){curR=Math.max(0.5,+(curR-0.15).toFixed(2));vid.playbackRate=curR;}
         var t0w=performance.now();
         (function w(){if(!job.active)return;if(vEnc.encodeQueueSize<=Math.max(2,qLim-3)||(performance.now()-t0w)>350){pz=false;if(!vid.ended)vid.play().catch(function(){});}else setTimeout(w,12);})();
-      }else if(vEnc.encodeQueueSize<=2&&curR<1.0&&++calm>=40){calm=0;curR=Math.min(1.0,+(curR+0.1).toFixed(2));vid.playbackRate=curR;}
+      }else if(!hot&&vEnc.encodeQueueSize<=2&&curR<1.0&&++calm>=40){calm=0;curR=Math.min(1.0,+(curR+0.1).toFixed(2));vid.playbackRate=curR;}
     }
     function onF(now,moObj){
       if(!job.active||opt.hasErr())return;var mt=(moObj&&typeof moObj.mediaTime==="number")?moObj.mediaTime:vid.currentTime;
