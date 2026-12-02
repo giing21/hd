@@ -18,18 +18,20 @@
     ["Mulai Render HD","Start HD Render"],["Batalkan Proses","Cancel Process"],
     ["Jangan keluar dari halaman sampai proses selesai.","Do not leave this page until rendering finishes."],
     ["Putar Preview Hasil (Opsional)","Play Result Preview (Optional)"],
-    ["Ukuran Awal","Initial Size"],["Ukuran Hasil","Output Size"],
+    ["Render Selesai!","Render Complete!"],["Ukuran Awal","Initial Size"],["Ukuran Hasil","Output Size"],
     ["Mesin, Audio & Waktu","Engine, Audio & Time"],
     ["Gunakan Setelan Terbaik AI?","Apply AI Recommended Settings?"],
     ["Batal","Cancel"],["Gunakan","Apply"],["Grafis:","Graphics:"],["Profil:","Profile:"],
     ["GPU & FPS tidur sebelum render","GPU & FPS asleep before render"],
-    ["Anti-Spam Pro (4 Lapis):","Anti-Spam Pro (4-Layer):"],["hari ini","today"],["Maks ","Max "],
+    ["Anti-Spam Pro (4 Lapis):","Anti-Spam Pro (4-Layer):"],["hari ini","today"],["Maks ","Max "],["Tunggu ","Wait "],
     ["Bitrate Ideal:","Ideal Bitrate:"],["Output Aktual:","Actual Output:"],
     ["Dibatasi TikTok iOS","TikTok iOS Limit"],
     ["Virtual RAM OPFS Aktif (Hemat RAM Fisik","Virtual RAM OPFS Active (Save Physical RAM"],
     ["Virtual RAM Mode Blob Offload Aktif (Kompatibel Semua HP)","Virtual RAM Blob Offload Active (All Devices)"],
+    ["Memeriksa kapasitas Virtual RAM Disk-Swap...","Checking Virtual RAM Disk-Swap capacity..."],
     ["AI Lokal aktif (API dilewati)","Local AI active (API skipped)"],
+    ["None (AI Auto / Bersih)","None (AI Auto / Clean)"],
     ["Preview GPU: Asli vs Hasil (Slider)","GPU Preview: Original vs Result (Slider)"],
-    ["Ambil Frame","Grab Frame"],["Tutup","Close"]
+    ["◀ Asli","◀ Original"],["Hasil ▶","Result ▶"],["Ambil Frame","Grab Frame"],["Tutup","Close"]
   ];
 })();
