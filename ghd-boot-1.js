@@ -1,5 +1,5 @@
 (function(){
-  var VER="18.5",PFX="ghdc_"+VER+"_",diag=document.getElementById("ghd_diag");
+  var VER="18.6",PFX="ghdc_"+VER+"_",diag=document.getElementById("ghd_diag");
   var RAW="https://raw.githubusercontent.com/giing21/hd/main",CDN="https://cdn.jsdelivr.net/gh/giing21/hd@main",FAST="https://fastly.jsdelivr.net/gh/giing21/hd@main";
   function showErr(m){if(!diag)return;diag.style.display="block";var b=document.getElementById("ghd_diag_m");if(!b){diag.innerHTML='<div id="ghd_diag_m"></div><button type="button" onclick="location.reload()" style="margin-top:8px;padding:7px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;font-weight:700;cursor:pointer;">Reload Page</button>';b=document.getElementById("ghd_diag_m");}b.innerHTML+="• "+m+"<br>";}
   try{for(var k=localStorage.length-1;k>=0;k--){var kn=localStorage.key(k);if(kn&&kn.indexOf("ghdc_")===0&&kn.indexOf(PFX)!==0)localStorage.removeItem(kn);}}catch(e){}
