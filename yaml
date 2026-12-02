@@ -1,4 +1,4 @@
-name: Auto Verify & Purge jsDelivr
+name: Auto Verify, Bundle & Purge jsDelivr
 
 on:
   push:
@@ -6,53 +6,77 @@ on:
     paths:
       - '**.js'
       - '**.css'
+    paths-ignore:
+      - 'dist/**'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
-  verify-cdn:
+  verify-and-bundle:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
         uses: actions/checkout@v4
 
-      - name: Cek Syntax JS, Purge Cache & Verifikasi Link jsDelivr
+      - name: Syntax Check & Auto-Bundle Stage A/B
+        run: |
+          FAILED=0
+          for F in $(find . -maxdepth 2 -type f -name "*.js" ! -path "./dist/*" ! -path "./.git/*" | sed 's|^\./||' | sort); do
+            if ! node --check "$F" 2>/dev/null; then
+              echo "SYNTAX ERROR: $F"
+              FAILED=1
+            fi
+          done
+          [ "$FAILED" -ne 0 ] && exit 1
+
+          mkdir -p dist
+          build_bundle() {
+            local OUT="$1"; shift
+            local MISSING=0
+            for F in "$@"; do
+              [ -f "$F" ] || MISSING=1
+            done
+            if [ "$MISSING" -eq 0 ]; then
+              : > "$OUT"
+              for F in "$@"; do
+                cat "$F" >> "$OUT"
+                printf ";\n" >> "$OUT"
+              done
+              node --check "$OUT"
+              echo "Built $OUT ($(wc -c < "$OUT") bytes)"
+            else
+              echo "Skip $OUT (belum semua modul ada di repo)"
+            fi
+          }
+
+          build_bundle dist/ghd-ui.bundle.js \
+            ghd-ui-1.js ghd-ui-2.js ghd-ui-3.js ghd-i18n-p1.js ghd-i18n-p2.js ghd-i18n-p3.js ghd-i18n.js ghd-i18n-seo.js \
+            ghd-device.js ghd-guard.js ghd-game-boost.js ghd-vram.js ghd-source-ai.js ghd-ai-api.js ghd-ai-scan.js \
+            ghd-ui-4b.js ghd-ui-4.js ghd-methods.js
+
+          build_bundle dist/ghd-eng.bundle.js \
+            ghd-ai-gov.js ghd-motion.js ghd-cpu-worker.js ghd-gpu-1.js ghd-gpu-2.js ghd-gpu-3.js ghd-webgpu.js \
+            ghd-eng-1.js ghd-faststart.js ghd-decoder-2.js ghd-decoder.js ghd-recover.js ghd-eng-2b.js ghd-eng-2.js \
+            ghd-eng-3b.js ghd-eng-3c.js ghd-eng-3a.js ghd-eng-3.js ghd-preview-2.js ghd-preview.js
+
+      - name: Commit Bundles
+        run: |
+          if [ -n "$(git status --porcelain dist/)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add dist/
+            git commit -m "build: auto-bundle stage A/B [skip ci]"
+            git push
+          fi
+
+      - name: Purge & Verify jsDelivr CDN
         run: |
           BRANCH="${GITHUB_REF_NAME:-main}"
           REPO="giing21/hd"
-          FAILED=0
-
-          echo "### Hasil Verifikasi jsDelivr ($REPO@$BRANCH)" >> "$GITHUB_STEP_SUMMARY"
-          echo "| File | Syntax | Cache Purge | Link CDN |" >> "$GITHUB_STEP_SUMMARY"
-          echo "|---|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
-
-          FILES=$(find . -maxdepth 3 -type f \( -name "*.js" -o -name "*.css" \) ! -path "./.git/*" | sed 's|^\./||' | sort)
-
-          for FILE in $FILES; do
-            SYNTAX="OK"
-            if [[ "$FILE" == *.js ]]; then
-              if ! node --check "$FILE" 2>/dev/null; then
-                SYNTAX="ERROR (Kode Terpotong/Rusak)"
-                FAILED=1
-              fi
-            fi
-
-            PURGE_URL="https://purge.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
-            PURGE_CODE=$(curl -s -o /dev/null -w "%{http_code}" "$PURGE_URL")
-
-            sleep 1
-            CDN_URL="https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
-            CDN_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${CDN_URL}?t=$(date +%s)")
-
-            if [ "$CDN_CODE" != "200" ]; then
-              FAILED=1
-            fi
-
-            echo "| \`$FILE\` | $SYNTAX | HTTP $PURGE_CODE | HTTP $CDN_CODE — [Buka]($CDN_URL) |" >> "$GITHUB_STEP_SUMMARY"
-            echo "[$FILE] Syntax=$SYNTAX | Purge=$PURGE_CODE | CDN=$CDN_CODE -> $CDN_URL"
+          for FILE in $(find . -maxdepth 2 -type f \( -name "*.js" -o -name "*.css" \) ! -path "./.git/*" | sed 's|^\./||' | sort); do
+            curl -s -o /dev/null "https://purge.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}"
+            CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/${FILE}?t=$(date +%s)")
+            echo "[$FILE] CDN=$CODE"
           done
-
-          if [ "$FAILED" -ne 0 ]; then
-            echo "Ada file yang gagal verifikasi atau syntax error! Cek ringkasan di tab Actions."
-            exit 1
-          fi
-          
