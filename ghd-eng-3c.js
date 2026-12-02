@@ -1,6 +1,7 @@
 (function(){
   "use strict";
-  var G=window.GiingHD;if(!G||!G.engHelp)return;
+  var G=window.GiingHD;if(!G||!G.dom)return;
+  G.engHelp=G.engHelp||{};
   var dom=G.dom,st=G.state,fn=G.fn;
   function tr(i,e){return G.i18n?G.i18n.t(i,e):i;}
   G.engHelp.finish=async function(opt){
