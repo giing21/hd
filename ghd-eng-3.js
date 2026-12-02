@@ -5,7 +5,7 @@
   G.engReady=true;if(st.file&&st.supported){dom.renderBtn.disabled=false;fn.resetBtn();}
   function tr(i,e){return G.i18n?G.i18n.t(i,e):i;}
   dom.cancelBtn.addEventListener("click",function(){if(!st.job)return;st.job.canceled=true;if(st.job.gov){st.job.gov.stop();st.job.gov=null;}fn.cleanup(st.job);if(G.boost)G.boost.setActive(false);if(G.guard)G.guard.finish(false,true);dom.progressWrap.classList.remove("show");fn.resetBtn();fn.alert(dom.statusAlert,tr("Proses render dibatalkan.","Render process canceled."));});
-  dom.renderBtn.addEventListener("click",function(){if(!st.file||st.job||!st.supported)return;if(typeof Mp4Muxer==="undefined"){fn.alert(dom.statusAlert,tr("Library MP4 sedang dimuat, tunggu 2 detik.","MP4 library loading, wait 2s."));return;}if(G.guard){var ge=G.guard.canStart();if(ge){fn.alert(dom.statusAlert,ge);return;}}dom.autoModal.classList.remove("show");runRender(false);});
+  dom.renderBtn.addEventListener("click",function(){if(!st.file||st.job||!st.supported)return;if(typeof Mp4Muxer==="undefined"){fn.alert(dom.statusAlert,tr("Library MP4 sedang dimuat, tunggu 2 detik.","MP4 library loading, wait 2s."));return;}if(G.guard){var fe=G.guard.checkFile(st.file,st.meta.dur),ge=fe||G.guard.canStart();if(ge){fn.alert(dom.statusAlert,ge);return;}}dom.autoModal.classList.remove("show");runRender(false);});
   async function runRender(safeRetry){
     if(!safeRetry)fn.alert(dom.statusAlert,"");dom.resultCard.classList.remove("show");fn.unloadPreview();fn.unloadResult();
     if(G.guard){G.guard.lock();if(G.guard.challenge)await G.guard.challenge();}if(G.boost)G.boost.setActive(true);
