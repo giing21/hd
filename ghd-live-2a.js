@@ -4,29 +4,44 @@
   var G=window.GiingHD;if(!G||!G.liveAI||!G.dom)return;
   var L=G.liveAI,dom=G.dom,wrk=null,wSeq=0,wMap={},idleTm=0;
 
-  var SLANG={vidio:"video",vid:"video",burem:"buram",tt:"tiktok",ig:"instagram",wa:"whatsapp",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size",hp:"hp"};
+  var SLANG={vidio:"video",vid:"video",burem:"buram",hallo:"halo",helo:"halo",helooo:"halo",hii:"hi",heii:"hai",hey:"hai",woy:"halo",p:"halo",tt:"tiktok",ig:"instagram",wa:"whatsapp",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size"};
 
-  function normQ(q){
-    var toks=(q||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
-    for(var i=0;i<toks.length;i++)if(SLANG[toks[i]])toks[i]=SLANG[toks[i]];
-    return{text:toks.join(" "),toks:toks};
+  function fold(w){return w.replace(/(.)\1+/g,"$1");}
+  function edit1(a,b){
+    var la=a.length,lb=b.length;if(Math.abs(la-lb)>1)return false;if(a===b)return true;
+    if(la===lb){var df=[];for(var i=0;i<la;i++)if(a[i]!==b[i]){df.push(i);if(df.length>2)return false;}return df.length===1||(df.length===2&&df[1]===df[0]+1&&a[df[0]]===b[df[1]]&&a[df[1]]===b[df[0]]);}
+    var sh=la<lb?a:b,lg=la<lb?b:a,si=0,li=0,d=0;
+    while(si<sh.length&&li<lg.length){if(sh[si]===lg[li]){si++;li++;}else{if(++d>1)return false;li++;}}
+    return true;
   }
 
-  function scoreLocal(q,db){
-    var n=normQ(q),s=n.text,toks=n.toks,best=null,bs=0;
-    for(var i=0;i<db.length;i++){
-      var it=db[i],sc=0;
+  function scoreCore(q,db,sl){
+    var raw=(q||"").toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean),toks=[],folds=[];
+    for(var i=0;i<raw.length;i++){
+      var w=raw[i],fw=fold(w),m=sl[w]||sl[fw]||w;
+      toks.push(m);folds.push(fold(m));
+    }
+    var s=toks.join(" "),fs=folds.join(" "),best=null,bs=0;
+    for(var a=0;a<db.length;a++){
+      var it=db[a],sc=0;
       for(var j=0;j<it.k.length;j++){
-        var kw=it.k[j];
-        if(kw.indexOf(" ")!==-1){if(s.indexOf(kw)!==-1)sc+=it.w*2.2;}
-        else{for(var t=0;t<toks.length;t++){if(toks[t]===kw)sc+=it.w*1.6;else if(toks[t].length>=4&&kw.length>=4&&toks[t].indexOf(kw)===0)sc+=it.w*0.9;}}
+        var kw=it.k[j],fkw=fold(kw);
+        if(kw.indexOf(" ")!==-1){if(s.indexOf(kw)!==-1||fs.indexOf(fkw)!==-1)sc+=it.w*2.2;}
+        else{
+          for(var t=0;t<toks.length;t++){
+            var tk=toks[t],ft=folds[t];
+            if(tk===kw||ft===fkw)sc+=it.w*1.6;
+            else if(tk.length>=4&&kw.length>=4&&(tk.indexOf(kw)===0||ft.indexOf(fkw)===0))sc+=it.w*0.95;
+            else if(tk.length>=5&&kw.length>=5&&edit1(tk,kw))sc+=it.w*1.15;
+          }
+        }
       }
       if(sc>bs){bs=sc;best=it;}
     }
     return{match:bs>=2?best:null,score:bs,norm:s};
   }
 
-  var wCode='var SL='+JSON.stringify(SLANG)+';self.onmessage=function(e){var d=e.data,db=d.db||[],toks=(d.q||"").toLowerCase().replace(/[^a-z0-9\\s]/g," ").split(/\\s+/).filter(Boolean);for(var i=0;i<toks.length;i++)if(SL[toks[i]])toks[i]=SL[toks[i]];var s=toks.join(" "),best=null,bs=0;for(var a=0;a<db.length;a++){var it=db[a],sc=0;for(var j=0;j<it.k.length;j++){var kw=it.k[j];if(kw.indexOf(" ")!==-1){if(s.indexOf(kw)!==-1)sc+=it.w*2.2;}else{for(var t=0;t<toks.length;t++){if(toks[t]===kw)sc+=it.w*1.6;else if(toks[t].length>=4&&kw.length>=4&&toks[t].indexOf(kw)===0)sc+=it.w*0.9;}}}if(sc>bs){bs=sc;best=it;}}self.postMessage({id:d.id,match:bs>=2?best:null,score:bs,norm:s});};';
+  var wCode='var SL='+JSON.stringify(SLANG)+';'+fold.toString()+';'+edit1.toString()+';'+scoreCore.toString()+';self.onmessage=function(e){var r=scoreCore(e.data.q,e.data.db||[],SL);r.id=e.data.id;self.postMessage(r);};';
 
   function touchIdle(){clearTimeout(idleTm);idleTm=setTimeout(function(){if(wrk){try{wrk.terminate();}catch(e){}wrk=null;}},60000);}
   function getWorker(){
@@ -45,12 +60,12 @@
     if(w){
       touchIdle();
       return new Promise(function(res){
-        var id=++wSeq,tm=setTimeout(function(){delete wMap[id];res(scoreLocal(q,db));},450);
-        wMap[id]=function(out){clearTimeout(tm);res(out||scoreLocal(q,db));};
+        var id=++wSeq,tm=setTimeout(function(){delete wMap[id];res(scoreCore(q,db,SLANG));},450);
+        wMap[id]=function(out){clearTimeout(tm);res(out||scoreCore(q,db,SLANG));};
         w.postMessage({id:id,q:q,db:db});
       });
     }
-    return new Promise(function(res){setTimeout(function(){res(scoreLocal(q,db));},0);});
+    return new Promise(function(res){setTimeout(function(){res(scoreCore(q,db,SLANG));},0);});
   };
 
   L.applyQuick=function(mode){
