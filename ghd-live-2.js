@@ -3,7 +3,8 @@
   if(!/\/hd-tools/i.test(location.pathname))return;
   var G=window.GiingHD;if(!G||!G.liveAI||!G.liveAI.matchParallel)return;
   var L=G.liveAI;
-  var HYBRID_PROXY_URL="";
+  // GANTI URL DI BAWAH dengan URL Vercel milikmu (contoh: "https://hd-ai-proxy.vercel.app/api/chat")
+  var HYBRID_PROXY_URL="https://hd-ai-proxy.vercel.app/api/chat";
   function en(){return G.i18n&&G.i18n.isEn();}
 
   function isDeviceQ(q){return /(cek|check|info|lihat|detect|deteksi).{0,14}(spek|device|hp|pc|laptop|gpu|cpu|ram|vram|perangkat)|\b(spek|spec|specs|tier|webgpu|vram|cpu|gpu)\b/i.test(q);}
@@ -34,22 +35,22 @@
     var sys=buildSysPrompt(isE),hist=(L.mem.chat||[]).slice(-4).map(function(m){return (m.r==="me"?"User: ":"CS: ")+String(m.t||"").slice(0,140);}).join("\n");
     var userMsg=(hist?"Recent chat:\n"+hist+"\n\n":"")+"User question: "+raw;
 
-    if(HYBRID_PROXY_URL){
-      var rP=await fetchWithTimeout(HYBRID_PROXY_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:sys,prompt:userMsg})},4200);
-      if(rP&&rP.ok){try{var jP=await rP.json();if(jP&&jP.reply&&jP.reply.length>6)return{text:jP.reply.trim(),src:"Hybrid Proxy"};}catch(e){}}
+    if(HYBRID_PROXY_URL&&HYBRID_PROXY_URL.indexOf("DOMAIN-VERCEL-KAMU")===-1){
+      var rP=await fetchWithTimeout(HYBRID_PROXY_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({system:sys,prompt:userMsg})},4500);
+      if(rP&&rP.ok){try{var jP=await rP.json();if(jP&&jP.ok&&jP.reply&&jP.reply.length>4)return{text:jP.reply.trim(),src:jP.provider||"Hybrid Proxy"};}catch(e){}}
     }
 
     var gKey="";
     try{var ki=document.getElementById("ghd_apiKey"),ko=document.getElementById("ghd_apiOn");if(ko&&ko.checked&&ki&&ki.value.trim().indexOf("AIza")===0)gKey=ki.value.trim();}catch(e){}
     if(gKey){
-      var rG=await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="+encodeURIComponent(gKey),{
+      var rG=await fetchWithTimeout("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key="+encodeURIComponent(gKey),{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({contents:[{parts:[{text:sys+"\n\n"+userMsg}]}],generationConfig:{maxOutputTokens:180,temperature:0.5}})
+        body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:userMsg}]}],generationConfig:{maxOutputTokens:200,temperature:0.45}})
       },4200);
       if(rG&&rG.ok){
         try{
           var jG=await rG.json(),tG=jG&&jG.candidates&&jG.candidates[0]&&jG.candidates[0].content&&jG.candidates[0].content.parts&&jG.candidates[0].content.parts[0]&&jG.candidates[0].content.parts[0].text;
-          if(tG&&tG.trim().length>6)return{text:tG.trim(),src:"Gemini Hybrid"};
+          if(tG&&tG.trim().length>4)return{text:tG.trim(),src:"Gemini Hybrid"};
         }catch(e){}
       }
     }
@@ -61,7 +62,7 @@
     if(rPol&&rPol.ok){
       try{
         var jPol=await rPol.json(),tPol=jPol&&jPol.choices&&jPol.choices[0]&&jPol.choices[0].message&&jPol.choices[0].message.content;
-        if(tPol&&tPol.trim().length>6&&!/^\s*</.test(tPol))return{text:tPol.trim().slice(0,480),src:"Free Hybrid AI"};
+        if(tPol&&tPol.trim().length>4&&!/^\s*</.test(tPol))return{text:tPol.trim().slice(0,480),src:"Free Hybrid AI"};
       }catch(e){}
     }
     return null;
