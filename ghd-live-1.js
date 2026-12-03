@@ -2,7 +2,7 @@
   "use strict";
   if(!/\/hd-tools/i.test(location.pathname))return;
   var G=window.GiingHD;if(!G||!G.dom)return;
-  var KM="ghd_live_mem_v2",KG="ghd_hw_gpu_v1",DBN="ghd_cs_brain_db",dirty=false;
+  var KM="ghd_live_mem_v2",KG="ghd_hw_gpu_v1",DBN="ghd_cs_brain_db",dirty=false,idbTm=0;
   var mem={chat:[],pref:{},bench:{fpsPerMp:0,runs:0},vocab:{},visions:[],userName:"",lastTopic:"",notes:[],resetAt:0};
   try{var r=JSON.parse(localStorage.getItem(KM)||"null");if(r&&typeof r==="object")mem=Object.assign(mem,r);}catch(e){}
   var has=Object.prototype.hasOwnProperty;
@@ -22,26 +22,27 @@
   }
 
   function pruneVocab(){
-    var v=mem.vocab||{},ks=Object.keys(v);
-    if(ks.length<=250)return;
+    var v=mem.vocab||{},ks=Object.keys(v);if(ks.length<=250)return;
     ks.sort(function(a,b){return (v[b]||0)-(v[a]||0);});
     var nv={};for(var i=0;i<220;i++)nv[ks[i]]=v[ks[i]];
     mem.vocab=nv;
   }
 
-  function saveMem(){
+  function saveMem(immediate){
     dirty=true;pruneVocab();
     try{
       mem.chat=(mem.chat||[]).slice(-40);mem.visions=(mem.visions||[]).slice(-15);mem.notes=(mem.notes||[]).slice(-20);
       localStorage.setItem(KM,JSON.stringify(mem));
     }catch(e){}
-    idbSync(mem);
+    clearTimeout(idbTm);
+    if(immediate)idbSync(mem);
+    else idbTm=setTimeout(function(){idbSync(mem);},400);
   }
 
   function clearMem(){
-    dirty=true;
+    dirty=true;G.liveAI.epoch=(G.liveAI.epoch||0)+1;
     mem.chat=[];mem.vocab={};mem.notes=[];mem.visions=[];mem.lastTopic="";mem.userName="";mem.resetAt=Date.now();
-    saveMem();
+    saveMem(true);
   }
 
   idbSync(null,function(s){
@@ -117,6 +118,6 @@
     mem.bench.runs=(mem.bench.runs||0)+1;saveMem();
   }
 
-  G.liveAI={hw:hw,mem:mem,saveMem:saveMem,clearMem:clearMem,analyzeVideo:analyzeVideo,absorbVisitor:absorbVisitor,learnRender:learnRender,active:true};
+  G.liveAI={hw:hw,mem:mem,epoch:1,saveMem:saveMem,clearMem:clearMem,analyzeVideo:analyzeVideo,absorbVisitor:absorbVisitor,learnRender:learnRender,active:true};
   document.addEventListener("visibilitychange",function(){if(G.liveAI)G.liveAI.active=!document.hidden;});
 })();
