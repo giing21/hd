@@ -1,5 +1,5 @@
 (function(){
-  var VER="20.2",PFX="ghdc_"+VER+"_",diag=document.getElementById("ghd_diag");
+  var VER="20.3",PFX="ghdc_"+VER+"_",diag=document.getElementById("ghd_diag");
   var RAW="https://raw.githubusercontent.com/giing21/hd/main",CDN="https://cdn.jsdelivr.net/gh/giing21/hd@main";
   var XT={"ghd-ui-1.js":1,"ghd-ui-2.js":1,"ghd-ui-3.js":1,"ghd-device.js":1,"ghd-game-boost.js":1,"ghd-vram.js":1,"ghd-source-ai.js":1,"ghd-methods.js":1,"ghd-motion.js":1,"ghd-cpu-worker.js":1,"ghd-gpu-1.js":1,"ghd-gpu-2.js":1,"ghd-gpu-3.js":1,"ghd-eng-1.js":1,"ghd-faststart.js":1};
   function showErr(m){if(!diag)return;diag.style.display="block";var b=document.getElementById("ghd_diag_m");if(!b){diag.innerHTML='<div id="ghd_diag_m"></div><button type="button" onclick="location.reload()" style="margin-top:8px;padding:7px 12px;border:0;border-radius:8px;background:#ef4444;color:#fff;font-weight:700;cursor:pointer;">Reload Page</button>';b=document.getElementById("ghd_diag_m");}b.innerHTML+="• "+m+"<br>";}
