@@ -10,7 +10,7 @@
   function isMemoryQ(q){return /(apa yang|what do you).{0,16}(ingat|remember|simpan)|\b(riwayat|history|memori|memory|database|terserap)\b/i.test(q);}
 
   function buildAnswer(raw,mRes){
-    var q=(raw||"").toLowerCase().trim(),h=L.hw,v=L.analyzeVideo(),isE=en();
+    var q=(mRes&&mRes.norm)||(raw||"").toLowerCase().trim(),h=L.hw,v=L.analyzeVideo(),isE=en();
     var name=L.mem.userName||(isE?"friend":"Kak");
 
     if(/hapus|reset|clear/.test(q)&&/chat|memori|memory|database|db/.test(q)){
@@ -66,8 +66,8 @@
     }
 
     return{topic:"absorbed",text:isE
-      ?"Thank you for asking, "+name+" 😊 I've absorbed your message into my local offline database. Could you share whether this is about **upload settings (TikTok/WA/2K)**, **video/device check**, or a **render issue**? I'm here to help step-by-step!"
-      :"Terima kasih pertanyaannya, "+name+" 😊 Saya sudah mencatat dan menyerap informasi ini ke database lokal saya. Agar solusi saya makin tepat, apakah ini terkait **setelan upload (TikTok/WA/Reels/2K)**, **analisa video & spek perangkat**, atau **kendala render**? Silakan pilih tombol cepat di bawah atau jelaskan sedikit lagi ya, saya siap bantu dengan sabar!"};
+      ?"Thank you for asking, "+name+" 😊 I've absorbed your message into my local offline database. Could you share whether this is about **upload settings (TikTok/WA/2K/60FPS)**, **video/device check**, or a **render issue**? I'm here to help step-by-step!"
+      :"Terima kasih pertanyaannya, "+name+" 😊 Saya sudah mencatat dan menyerap informasi ini ke database lokal saya. Agar solusi saya makin tepat, apakah ini terkait **setelan upload (TikTok/WA/2K/60FPS)**, **analisa video & spek perangkat**, atau **kendala render**? Silakan pilih tombol cepat di bawah atau jelaskan sedikit lagi ya, saya siap bantu dengan sabar!"};
   }
 
   function calcDelay(q){
@@ -76,14 +76,18 @@
   }
 
   L.askAsync=async function(raw,onStage){
-    var dMs=calcDelay(raw),t1=Math.round(dMs*0.52),t2=dMs-t1;
+    var myEp=L.epoch||1,dMs=calcDelay(raw),t1=Math.round(dMs*0.52),t2=dMs-t1;
     if(onStage)onStage("research");
     var pMatch=L.matchParallel(raw);
     await new Promise(function(r){setTimeout(r,t1);});
+    if((L.epoch||1)!==myEp)return null;
     if(onStage)onStage("typing");
-    var mRes=await pMatch,ans=buildAnswer(raw,mRes);
+    var mRes=await pMatch;
+    if((L.epoch||1)!==myEp)return null;
+    var ans=buildAnswer(raw,mRes);
     if(ans.topic!=="reset")L.absorbVisitor(raw,ans.topic);
     await new Promise(function(r){setTimeout(r,t2);});
+    if((L.epoch||1)!==myEp)return null;
     return ans;
   };
 })();
