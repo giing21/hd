@@ -2,9 +2,32 @@
   "use strict";
   if(!/\/hd-tools/i.test(location.pathname))return;
   var G=window.GiingHD;if(!G||!G.dom)return;
-  var KM="ghd_live_mem_v1",mem={chat:[],pref:{},bench:{fpsPerMp:0,runs:0}};
-  try{var r=JSON.parse(localStorage.getItem(KM)||"null");if(r&&Array.isArray(r.chat))mem=Object.assign(mem,r);}catch(e){}
-  function saveMem(){try{mem.chat=mem.chat.slice(-28);localStorage.setItem(KM,JSON.stringify(mem));}catch(e){}}
+  var KM="ghd_live_mem_v2",DBN="ghd_cs_brain_db";
+  var mem={chat:[],pref:{},bench:{fpsPerMp:0,runs:0},vocab:{},visions:[],userName:"",lastTopic:"",notes:[]};
+  try{var r=JSON.parse(localStorage.getItem(KM)||"null");if(r&&typeof r==="object")mem=Object.assign(mem,r);}catch(e){}
+
+  function idbSync(wObj,cb){
+    if(!window.indexedDB){if(cb)cb(null);return;}
+    try{
+      var req=indexedDB.open(DBN,1);
+      req.onupgradeneeded=function(){if(!req.result.objectStoreNames.contains("brain"))req.result.createObjectStore("brain");};
+      req.onsuccess=function(){
+        var db=req.result,tx=db.transaction("brain",wObj?"readwrite":"readonly"),st=tx.objectStore("brain");
+        if(wObj){st.put(wObj,"state");tx.oncomplete=function(){db.close();};}
+        else{var g=st.get("state");g.onsuccess=function(){db.close();if(cb)cb(g.result||null);};g.onerror=function(){db.close();if(cb)cb(null);};}
+      };
+      req.onerror=function(){if(cb)cb(null);};
+    }catch(e){if(cb)cb(null);}
+  }
+
+  function saveMem(){
+    try{
+      mem.chat=(mem.chat||[]).slice(-40);mem.visions=(mem.visions||[]).slice(-15);mem.notes=(mem.notes||[]).slice(-20);
+      localStorage.setItem(KM,JSON.stringify(mem));
+    }catch(e){}
+    idbSync(mem);
+  }
+  idbSync(null,function(s){if(s&&s.chat&&s.chat.length>(mem.chat||[]).length){mem=Object.assign(mem,s);try{localStorage.setItem(KM,JSON.stringify(mem));}catch(e){}}});
 
   function probeDevice(){
     var ua=navigator.userAgent||"",mob=/Android|iPhone|iPod/i.test(ua),tab=/iPad|Tablet|Android(?!.*Mobile)/i.test(ua);
@@ -19,8 +42,7 @@
     if(/RTX|GTX|Radeon|Apple M|Apple GPU|Adreno \(TM\) [78]|Adreno 7|Immortalis|Xclipse/i.test(gpu))sc+=3;
     else if(/Adreno \(TM\) 6|Mali-G7|Mali-G6/i.test(gpu))sc+=2;
     var tier=sc>=9?"S":(sc>=6?"A":(sc>=4?"B":"C"));
-    var qMax=tier==="S"?8:(tier==="A"?6:(tier==="B"?4:3));
-    var rate=tier==="S"?1.0:(tier==="A"?0.95:(tier==="B"?0.8:0.65));
+    var qMax=tier==="S"?8:(tier==="A"?6:(tier==="B"?4:3)),rate=tier==="S"?1.0:(tier==="A"?0.95:(tier==="B"?0.8:0.65));
     if(G.device){G.device.qMax=qMax;G.device.initRate=rate;}
     return{form:form,cores:cores,ram:ram,gpu:gpu.replace(/ANGLE \((?:[^,]+,\s*)?([^,)]+).*/,"$1").slice(0,38),webgpu:webgpu,tier:tier,qMax:qMax,rate:rate,freeGB:0};
   }
@@ -29,17 +51,33 @@
   if(navigator.storage&&navigator.storage.estimate){navigator.storage.estimate().then(function(e){if(e&&e.quota)hw.freeGB=+(((e.quota-(e.usage||0))/1073741824).toFixed(1));}).catch(function(){});}
 
   function analyzeVideo(){
-    var f=G.state&&G.state.file,m=G.state&&G.state.meta;
-    if(!f||!m||!m.w)return null;
+    var f=G.state&&G.state.file,m=G.state&&G.state.meta;if(!f||!m||!m.w)return null;
     var w=m.w,h=m.h,sh=Math.min(w,h),lg=Math.max(w,h),ar=+(lg/Math.max(1,sh)).toFixed(2);
     var ori=h>w?"Vertikal (Reels/TikTok/WA)":(ar>=2.0?"Ultra-Wide Gaming / HP":"Landscape 16:9 (YouTube)");
     var dur=m.dur||10,mbps=m.mbps||((f.size*8)/(dur*1e6)),mp=(w*h)/1e6,mpm=mbps/Math.max(0.2,mp);
     var ext=(f.name.split(".").pop()||"mp4").toUpperCase();
     var qual=mpm<1.6?"Kompresi Berat (Buram)":(mpm<3.5?"Menengah (Butuh Penajaman)":"Tinggi (Bersih / Master)");
-    var rec=G.state.rec||{},spd=mem.bench.fpsPerMp>0?mem.bench.fpsPerMp:(hw.tier==="S"?42:(hw.tier==="A"?24:(hw.tier==="B"?14:8)));
+    var rec=G.state.rec||{},sc=m.scan||null,spd=mem.bench.fpsPerMp>0?mem.bench.fpsPerMp:(hw.tier==="S"?42:(hw.tier==="A"?24:(hw.tier==="B"?14:8)));
     var outD=G.fn.dims(w,h,G.dom.resMode.value,G.dom.engineMode.value==="ai_upscale"||G.dom.resMode.value==="1440");
     var outFps=parseInt(G.dom.fpsMode.value,10)||60,etaSec=Math.max(4,Math.round((dur*outFps*((outD.w*outD.h)/1e6))/Math.max(4,spd)));
-    return{name:f.name,ext:ext,sizeMB:+(f.size/1048576).toFixed(1),w:w,h:h,ori:ori,dur:dur,mbps:+mbps.toFixed(1),qual:qual,src:rec.srcLabel||"Umum",outW:outD.w,outH:outD.h,outFps:outFps,etaSec:etaSec};
+    var vis=sc?{luma:Math.round(sc.luma*100),dark:Math.round(sc.dark*100),edge:Math.round(sc.edge*100),mot:Math.round(sc.mot*100)}:null;
+    return{name:f.name,ext:ext,sizeMB:+(f.size/1048576).toFixed(1),w:w,h:h,ori:ori,dur:dur,mbps:+mbps.toFixed(1),qual:qual,src:rec.srcLabel||"Umum",vis:vis,outW:outD.w,outH:outD.h,outFps:outFps,etaSec:etaSec};
+  }
+
+  function absorbVisitor(text,topic){
+    var s=(text||"").trim();if(!s)return;
+    var nm=s.match(/(?:nama saya|panggil saya|saya|my name is|call me)\s+([a-zA-Z]{2,16})\b/i);
+    if(nm&&!/mau|ingin|butuh|tanya|pakai|lagi|sudah|belum|punya|bisa|tidak|gak|ga|render|video/i.test(nm[1]))mem.userName=nm[1][0].toUpperCase()+nm[1].slice(1);
+    var words=s.toLowerCase().replace(/[^a-z0-9\s]/g," ").split(/\s+/);
+    for(var i=0;i<words.length;i++){var wd=words[i];if(wd.length>=3&&wd.length<=20)mem.vocab[wd]=(mem.vocab[wd]||0)+1;}
+    if(topic)mem.lastTopic=topic;
+    var v=analyzeVideo();
+    if(v){
+      var sig=v.name+"_"+v.sizeMB;
+      if(!mem.visions.some(function(x){return x.sig===sig;}))mem.visions.push({sig:sig,at:Date.now(),ext:v.ext,res:v.w+"x"+v.h,mbps:v.mbps,ori:v.ori,vis:v.vis});
+    }
+    if(s.length>=12)mem.notes.push({at:Date.now(),t:topic||"general",q:s.slice(0,120)});
+    saveMem();
   }
 
   function learnRender(outW,outH,fps,dur,wallSec){
@@ -49,7 +87,6 @@
     mem.bench.runs=(mem.bench.runs||0)+1;saveMem();
   }
 
-  G.liveAI={hw:hw,mem:mem,saveMem:saveMem,analyzeVideo:analyzeVideo,learnRender:learnRender,active:true};
+  G.liveAI={hw:hw,mem:mem,saveMem:saveMem,analyzeVideo:analyzeVideo,absorbVisitor:absorbVisitor,learnRender:learnRender,active:true};
   document.addEventListener("visibilitychange",function(){if(G.liveAI)G.liveAI.active=!document.hidden;});
 })();
-  
