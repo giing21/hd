@@ -4,7 +4,7 @@
   var G=window.GiingHD;if(!G||!G.liveAI||!G.dom)return;
   var L=G.liveAI,dom=G.dom,wrk=null,wSeq=0,wMap={},idleTm=0;
 
-  var SLANG={vidio:"video",vid:"video",burem:"buram",hallo:"halo",helo:"halo",helooo:"halo",hii:"hi",heii:"hai",hey:"hai",woy:"halo",p:"halo",tt:"tiktok",ig:"instagram",wa:"whatsapp",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size"};
+  var SLANG={vidio:"video",vid:"video",burem:"buram",hallo:"halo",helo:"halo",helooo:"halo",hii:"hi",heii:"hai",hey:"hai",woy:"halo",p:"halo",tt:"tiktok",ig:"instagram",wa:"whatsapp",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size",andro:"android"};
 
   function fold(w){return w.replace(/(.)\1+/g,"$1");}
   function edit1(a,b){
@@ -68,16 +68,21 @@
     return new Promise(function(res){setTimeout(function(){res(scoreCore(q,db,SLANG));},0);});
   };
 
+  function setIos(on){var ios=document.getElementById("ghd_ttIos");if(ios&&ios.checked!==on){ios.checked=on;ios.dispatchEvent(new Event("change"));}}
+
   L.applyQuick=function(mode){
     if(G.state&&G.state.job&&G.state.job.active)return false;
-    var tx=document.getElementById("ghd_txMethod"),ios=document.getElementById("ghd_ttIos"),vr=document.getElementById("ghd_vramOn");
+    var tx=document.getElementById("ghd_txMethod"),vr=document.getElementById("ghd_vramOn");
     if(mode==="ios"){
-      dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";
+      dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
       if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
-      if(ios){ios.checked=true;ios.dispatchEvent(new Event("change"));}
-      L.mem.pref.lastMode="TikTok iPhone iOS";
+      setIos(true);L.mem.pref.lastMode="TikTok iPhone iOS";
+    }else if(mode==="tiktok_and"){
+      dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
+      if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
+      setIos(false);L.mem.pref.lastMode="TikTok / Reels Android 60FPS";
     }else if(mode==="wa"){
-      dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
+      setIos(false);dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
       L.mem.pref.lastMode="WhatsApp Status HD";
     }else if(mode==="game"){
       if(dom.filterSelect){dom.filterSelect.value="2";dom.filterSelect.dispatchEvent(new Event("change"));}
@@ -93,14 +98,14 @@
       if(dom.stabMode){dom.stabMode.value="auto";dom.stabMode.dispatchEvent(new Event("change"));}
       L.mem.pref.lastMode="Stabilizer Auto";
     }else if(mode==="small"){
-      dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
+      setIos(false);dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
       L.mem.pref.lastMode="Ukuran Ringan 6.5M";
     }else if(mode==="master2k"){
-      dom.platformPreset.value="custom";dom.resMode.value="1440";dom.fpsMode.value="60";dom.bitrateMode.value="24";
+      setIos(false);dom.platformPreset.value="custom";dom.resMode.value="1440";dom.fpsMode.value="60";dom.bitrateMode.value="24";
       if(tx){tx.value="native";tx.dispatchEvent(new Event("change"));}
       L.mem.pref.lastMode="Master 2K 60FPS";
     }else if(mode==="turbo"){
-      if(vr&&!vr.checked){vr.checked=true;vr.dispatchEvent(new Event("change"));}
+      setIos(false);if(vr&&!vr.checked){vr.checked=true;vr.dispatchEvent(new Event("change"));}
       dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
       if(L.hw.tier!=="S"){dom.flowMode.value="0";dom.stabMode.value="off";}
       if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
