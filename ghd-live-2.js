@@ -5,59 +5,49 @@
   var L=G.liveAI;
   function en(){return G.i18n&&G.i18n.isEn();}
 
-  function parseTeach(raw){
-    var s=(raw||"").trim(),m;
-    m=s.match(/^(?:tolong\s+|coba\s+)?(?:jawab|balas|katakan|bilang)\s+["']?(.+?)["']?\s+(?:kalau|kalo|kl|jika|bila|saat|pas)\s+(?:(?:saya|aku|gue|gw|orang|pengunjung|visitor|ada\s+yang)\s+)?(?:ucap(?:kan)?|bilang|ketik|tanya|kirim|chat|sebut|ngomong)\s+["']?(.+?)["']?[.!?]*$/i);
-    if(m)return{type:"rule",trig:m[2].trim(),ans:m[1].trim()};
-    m=s.match(/^(?:kalau|kalo|kl|jika|bila|saat|pas)\s+(?:(?:saya|aku|gue|gw|orang|pengunjung|visitor|ada\s+yang)\s+)?(?:ucap(?:kan)?|bilang|ketik|tanya|kirim|chat|sebut|ngomong)\s+["']?(.+?)["']?[\s,]+(?:maka\s+|kamu\s+|tolong\s+)?(?:jawab(?:nya)?|balas(?:nya)?|katakan|bilang)\s+["']?(.+?)["']?[.!?]*$/i);
-    if(m)return{type:"rule",trig:m[1].trim(),ans:m[2].trim()};
-    m=s.match(/^(?:please\s+)?(?:reply|answer|say)\s+["']?(.+?)["']?\s+(?:if|when)\s+(?:(?:i|someone|user|visitor)\s+)?(?:say|type|ask|send|write)\s+["']?(.+?)["']?[.!?]*$/i);
-    if(m)return{type:"rule",trig:m[2].trim(),ans:m[1].trim()};
-    m=s.match(/^(?:if|when)\s+(?:(?:i|someone|user|visitor)\s+)?(?:say|type|ask|send|write)\s+["']?(.+?)["']?[\s,]+(?:then\s+|please\s+)?(?:reply|answer|say)\s+["']?(.+?)["']?[.!?]*$/i);
-    if(m)return{type:"rule",trig:m[1].trim(),ans:m[2].trim()};
-    m=s.match(/^(?:ajari|ajarin|teach|set|latih|simpan)\s*:?\s*(.+?)\s*(?:=>|=|->)\s*(.+)$/i);
-    if(m)return{type:"rule",trig:m[1].trim(),ans:m[2].trim()};
-    m=s.match(/^(?:lupa(?:kan)?|hapus\s+aturan|forget)\s+["']?(.+?)["']?[.!?]*$/i);
-    if(m)return{type:"forget",trig:m[1].trim()};
-    m=s.match(/^(?:ingat(?:\s+ya|\s+baik\s+baik)?|catat|remember(?:\s+that)?)\s*[:,]?\s+(.{6,})$/i);
-    if(m&&!/\b(apa\s+yang|riwayat|history|memori|memory)\b/i.test(s))return{type:"fact",text:m[1].trim()};
-    return null;
-  }
-
   function isDeviceQ(q){return /(cek|check|info|lihat|detect|deteksi).{0,14}(spek|device|hp|pc|laptop|gpu|cpu|ram|vram|perangkat)|\b(spek|spec|specs|tier|webgpu|vram|cpu|gpu)\b/i.test(q);}
   function isVideoQ(q){return /(analis|analyze|bedah|cek|check|estimasi|eta|berapa lama|perkiraan).{0,16}(video|file|klip|clip|render|waktu|durasi)|\b(estimasi|eta|resolusi|bitrate)\b/i.test(q);}
   function isMemoryQ(q){return /(apa yang|what do you).{0,16}(ingat|remember|simpan)|\b(riwayat|history|memori|memory|database|terserap|aturan|rules)\b/i.test(q);}
 
   function buildAnswer(raw,mRes){
     var q=(mRes&&mRes.norm)||(raw||"").toLowerCase().trim(),h=L.hw,v=L.analyzeVideo(),isE=en();
-    var name=L.mem.userName||(isE?"friend":"Kak");
+    var name=L.mem.userName||(isE?"friend":"Kak"),tc=L.getTimeCtx(isE),ln=L.lockNote||function(){return "";};
 
     if(/hapus|reset|clear/.test(q)&&/chat|memori|memory|database|db/.test(q)){
       L.clearMem();
-      return{topic:"reset",text:isE?"All local chat, custom rules & absorbed database memory has been cleared. How can I assist you today?":"Baik Kak, seluruh memori chat, aturan ajaran & data terserap di perangkat ini sudah dibersihkan. Ada yang bisa saya bantu hari ini? 😊"};
+      return{topic:"reset",text:isE?"All local chat, custom rules & absorbed database memory has been cleared. "+tc.greet+"! How can I assist you?":"Baik Kak, seluruh memori chat, aturan ajaran & data terserap sudah dibersihkan. "+tc.greet+"! Ada yang bisa saya bantu? 😊"};
     }
 
-    var tc=parseTeach(raw);
-    if(tc){
-      if(tc.type==="rule"&&L.learnRule(tc.trig,tc.ans)){
+    var tCmd=L.parseTeach?L.parseTeach(raw):null;
+    if(tCmd){
+      if(tCmd.type==="rule"&&L.learnRule(tCmd.trig,tCmd.ans)){
         return{topic:"teach",text:isE
-          ?"Got it, "+name+"! Saved to my local database ✅ From now on, whenever you say **\""+tc.trig+"\"**, I will reply **\""+tc.ans+"\"**."
-          :"Siap "+name+"! Sudah saya simpan ke database lokal ✅ Mulai sekarang, setiap Anda ucap **\""+tc.trig+"\"**, saya akan langsung balas **\""+tc.ans+"\"**. Silakan dicoba ya!"};
+          ?"Got it, "+name+"! Saved locally ✅ Whenever you say **\""+tCmd.trig+"\"**, I will reply **\""+tCmd.ans+"\"**."
+          :"Siap "+name+"! Sudah saya simpan ke database lokal ✅ Mulai sekarang, setiap Anda ucap **\""+tCmd.trig+"\"**, saya langsung balas **\""+tCmd.ans+"\"**. Silakan dicoba ya!"};
       }
-      if(tc.type==="forget"){
-        var del=L.forgetRule(tc.trig);
-        return{topic:"teach",text:del?(isE?"Removed custom rule for **\""+tc.trig+"\"**.":"Aturan untuk **\""+tc.trig+"\"** sudah saya hapus ya "+name+" 😊"):(isE?"No saved rule found for **\""+tc.trig+"\"**.":"Belum ada aturan tersimpan untuk **\""+tc.trig+"\"**.")};
+      if(tCmd.type==="forget"){
+        var del=L.forgetRule(tCmd.trig);
+        return{topic:"teach",text:del?(isE?"Removed custom rule for **\""+tCmd.trig+"\"**.":"Aturan untuk **\""+tCmd.trig+"\"** sudah saya hapus ya "+name+" 😊"):(isE?"No saved rule found for **\""+tCmd.trig+"\"**.":"Belum ada aturan tersimpan untuk **\""+tCmd.trig+"\"**.")};
       }
-      if(tc.type==="fact"&&L.learnFact(tc.text)){
-        return{topic:"teach",text:isE?"Noted & saved locally, "+name+" ✅ I'll remember: *\""+tc.text+"\"*.":"Baik "+name+", sudah saya catat ke memori lokal ✅ *\""+tc.text+"\"*."};
+      if(tCmd.type==="fact"&&L.learnFact(tCmd.text)){
+        return{topic:"teach",text:isE?"Noted locally, "+name+" ✅ *\""+tCmd.text+"\"*.":"Baik "+name+", sudah saya catat ke memori lokal ✅ *\""+tCmd.text+"\"*."};
       }
     }
 
     var cRule=L.findRule?L.findRule(raw):null;
     if(cRule)return{topic:"custom_rule",text:cRule.a.replace(/\{name\}/g,name)};
 
+    var rCtx=L.reasonContext?L.reasonContext(q,h,v,name,isE):null;
+    if(rCtx)return rCtx;
+
     var mt=mRes&&mRes.match,sc=(mRes&&mRes.score)||0;
     var wantDev=isDeviceQ(q),wantVid=isVideoQ(q),wantMem=isMemoryQ(q);
+
+    if(mt&&mt.id==="greet"&&!wantDev&&!wantVid&&!wantMem){
+      return{topic:"greet",text:isE
+        ?tc.greet+", "+name+"! ("+tc.timeStr+") 😊 Welcome to **AI HD Video Studio** on **"+h.form+" (Tier "+h.tier+")**. What video would you like to enhance today?"
+        :tc.greet+", "+name+"! ("+tc.timeStr+") 😊 Selamat datang di **AI HD Video Studio** di **"+h.form+" (Tier "+h.tier+")**. Ada video yang ingin dijernihkan untuk TikTok, WA, Reels, atau 2K?"};
+    }
 
     if(mt&&sc>=7&&!wantDev&&!wantVid&&!wantMem){
       var applied=mt.act&&L.applyQuick?L.applyQuick(mt.act):true;
@@ -65,8 +55,8 @@
       var etaNote=vNow?(isE?"New estimate: **~"+G.fn.fmtDur(vNow.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(vNow.etaSec)+"**. "):"";
       var tierNote=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
       var outTxt=(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,etaNote).replace(/\{tierNote\}/g,tierNote);
-      if(mt.act&&!applied)outTxt+=(isE?"\n\n*(Render is currently running, so settings were kept locked to protect your active render.)*":"\n\n*(Karena render sedang berlangsung, setelan saya kunci dulu agar proses aktif tetap aman. Silakan pakai setelah render selesai ya!)*");
-      return{topic:mt.id,text:outTxt};
+      if(mt.id===L.mem.lastTopic)outTxt=(isE?"Still on the same topic, "+name+" — settings are already active! ":"Masih di topik yang sama ya "+name+" — setelannya sudah aktif di halaman! ")+outTxt;
+      return{topic:mt.id,text:outTxt+ln(isE,applied)};
     }
 
     if(wantDev){
@@ -99,13 +89,12 @@
       var v2=L.analyzeVideo(),eN=v2?(isE?"New estimate: **~"+G.fn.fmtDur(v2.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(v2.etaSec)+"**. "):"";
       var tN=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
       var txt=(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,eN).replace(/\{tierNote\}/g,tN);
-      if(mt.act&&!ok)txt+=(isE?"\n\n*(Render is active; settings locked until finished.)*":"\n\n*(Render sedang berjalan; setelan dikunci dulu sampai selesai ya.)*");
-      return{topic:mt.id,text:txt};
+      return{topic:mt.id,text:txt+ln(isE,ok)};
     }
 
     return{topic:"absorbed",text:isE
-      ?"Thank you for asking, "+name+" 😊 I've absorbed this into my local database. You can ask about **TikTok/WA/2K/60FPS settings**, **device/video check**, or even teach me custom replies (example: *\"Reply Yo when I say sup\"*)."
-      :"Terima kasih pertanyaannya, "+name+" 😊 Sudah saya serap ke database lokal. Anda bisa tanya soal **setelan TikTok/WA/2K/60FPS**, **analisa video & spek HP**, atau bahkan mengajari saya balasan khusus (contoh: *\"Jawab Hi kalau saya ucap hallo\"*). Saya siap bantu dengan sabar!"};
+      ?"Thank you for asking, "+name+" 😊 I've absorbed this into my local database. Ask about **TikTok (Android/iPhone), WA, 2K, 60FPS**, **device/video check**, or teach me custom replies (e.g. *\"Reply Yo when I say sup\"*)."
+      :"Terima kasih pertanyaannya, "+name+" 😊 Sudah saya serap ke database lokal. Anda bisa tanya soal **TikTok (Android/iPhone), WA, 2K, 60FPS**, **analisa video & spek HP**, atau ajari saya balasan khusus (contoh: *\"Jawab Hi kalau saya ucap hallo\"*). Saya siap bantu dengan sabar!"};
   }
 
   function calcDelay(q){
