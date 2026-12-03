@@ -1,73 +1,65 @@
 (function(){
   "use strict";
   if(!/\/hd-tools/i.test(location.pathname))return;
-  var G=window.GiingHD;if(!G||!G.liveAI||!G.dom)return;
-  var L=G.liveAI,dom=G.dom;
+  var G=window.GiingHD;if(!G||!G.liveAI||!G.liveAI.matchParallel)return;
+  var L=G.liveAI;
   function en(){return G.i18n&&G.i18n.isEn();}
 
-  function applyQuick(mode){
-    var tx=document.getElementById("ghd_txMethod"),ios=document.getElementById("ghd_ttIos"),vr=document.getElementById("ghd_vramOn");
-    if(mode==="fast1080"){
-      dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
-      if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
-      L.mem.pref.lastMode="1080p 60FPS Cepat";
-    }else if(mode==="ios"){
-      dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";
-      if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
-      if(ios){ios.checked=true;ios.dispatchEvent(new Event("change"));}
-      L.mem.pref.lastMode="TikTok iPhone iOS";
-    }else if(mode==="wa"){
-      dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
-      L.mem.pref.lastMode="WhatsApp Status HD";
-    }else if(mode==="master2k"){
-      dom.platformPreset.value="custom";dom.resMode.value="1440";dom.fpsMode.value="60";dom.bitrateMode.value="24";
-      if(tx){tx.value="native";tx.dispatchEvent(new Event("change"));}
-      L.mem.pref.lastMode="Master 2K 60FPS";
-    }else if(mode==="turbo"){
-      if(vr&&!vr.checked){vr.checked=true;vr.dispatchEvent(new Event("change"));}
-      if(L.hw.tier==="C"||L.hw.tier==="B"){dom.resMode.value="1080";dom.fpsMode.value="60";dom.flowMode.value="0";dom.stabMode.value="off";}
-      L.mem.pref.lastMode="Boost Tier "+L.hw.tier;
-    }
-    if(G.updateBps)G.updateBps();L.saveMem();
-  }
-
-  function reply(raw){
+  function buildAnswer(raw,mRes){
     var q=(raw||"").toLowerCase().trim(),h=L.hw,v=L.analyzeVideo(),isE=en();
-    if(/hapus|reset|clear/.test(q)&&/chat|memori|memory/.test(q)){
-      L.mem.chat=[];L.saveMem();
-      return isE?"Local chat memory cleared. Ready to assist!":"Memori chat lokal sudah dibersihkan. Siap bantu lagi!";
+    var name=L.mem.userName||(isE?"friend":"Kak");
+
+    if(/hapus|reset|clear/.test(q)&&/chat|memori|memory|database|db/.test(q)){
+      L.mem.chat=[];L.mem.vocab={};L.mem.notes=[];L.mem.visions=[];L.mem.lastTopic="";L.saveMem();
+      return{topic:"reset",text:isE?"All local chat & absorbed database memory has been cleared. How can I assist you today?":"Baik Kak, seluruh memori chat & data terserap di perangkat ini sudah dibersihkan. Ada yang bisa saya bantu hari ini? 😊"};
     }
-    if(/tiktok|iphone|ios/.test(q)){
-      applyQuick("ios");
-      return isE?"Applied TikTok iPhone mode (H.264 High@L4.2, max 1920px, 60FPS, 13M VBR, BT.709).":"Setelan **TikTok iPhone (iOS)** aktif: H.264 High@L4.2, maks 1920px, 60 FPS & 13M VBR BT.709 agar tidak pecah saat upload.";
+    if(/spek|device|hp|pc|laptop|tablet|gpu|cpu|vram|ram|kuat|tier/.test(q)){
+      return{topic:"device",text:isE
+        ?"Live hardware check, "+name+":\n• Device: **"+h.form+" (Tier "+h.tier+")**\n• CPU & RAM: **"+h.cores+" Cores"+(h.ram?", "+h.ram+"GB RAM":"")+"**\n• GPU: **"+h.gpu+" ("+(h.webgpu?"WebGPU":"WebGL2")+")**\n• Queue: **"+h.qMax+"** • OPFS VRAM Free: **"+(h.freeGB||"Auto")+" GB**\n"+(h.tier==="S"||h.tier==="A"?"Strong enough for 1080p–2K 60FPS!":"Best sweet spot: 1080p 60FPS + Virtual RAM ON.")
+        :"Baik "+name+", ini hasil pemeriksaan perangkat Anda secara real-time:\n• Perangkat: **"+h.form+" (Kelas Tier "+h.tier+")**\n• CPU & RAM: **"+h.cores+" Core"+(h.ram?", RAM "+h.ram+"GB":"")+"**\n• Grafis: **"+h.gpu+" ("+(h.webgpu?"WebGPU Aktif":"WebGL2")+")**\n• Antrean Optimal: **"+h.qMax+"** • Virtual RAM Bebas: **"+(h.freeGB||"Auto")+" GB**\n"+(h.tier==="S"||h.tier==="A"?"Perangkat Anda sangat mumpuni untuk 1080p hingga 2K 60 FPS!":"Sweet spot tercepat perangkat Anda: **1080p 60 FPS** + Virtual RAM aktif.")};
     }
-    if(/whatsapp|\bwa\b|status/.test(q)){
-      applyQuick("wa");
-      return isE?"Applied WhatsApp Status HD (1080p 30FPS • 6.5M VBR BT.709).":"Preset **WhatsApp Status HD (1080p 30fps • 6.5M)** sudah dipasang. Jernih dan aman dari kompresi burik WA.";
+    if(/analis|video|cek video|estimasi|eta|waktu|vision|resolusi|bitrate/.test(q)){
+      if(!v)return{topic:"video",text:isE?"Please select a video in Step 1 first, "+name+", so I can inspect resolution, bitrate, visual brightness/detail, and render ETA.":"Siap bantu bedah videonya, "+name+" 😊 Silakan pilih 1 video dulu di **Langkah 1**, nanti saya langsung membaca resolusi, bitrate, hasil Vision (cahaya/detail), serta estimasi waktu rendernya."};
+      var vInfo=v.vis?(isE?"\n• Vision Scan: Light "+v.vis.luma+"% • Detail "+v.vis.edge+"% • Motion "+v.vis.mot+"%":"\n• Hasil Vision: Cahaya "+v.vis.luma+"% • Detail "+v.vis.edge+"% • Gerakan "+v.vis.mot+"%"):"";
+      return{topic:"video",text:isE
+        ?"Video analysis ready, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Type: **"+v.ori+"** • Source: **"+v.src+"**"+vInfo+"\n• Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Est. (Tier "+h.tier+"): **~"+G.fn.fmtDur(v.etaSec)+"**."
+        :"Berikut hasil analisa detail video Anda, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Jenis: **"+v.ori+"** • Status: **"+v.qual+"** • Sumber: **"+v.src+"**"+vInfo+"\n• Target Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Estimasi Tier "+h.tier+": **~"+G.fn.fmtDur(v.etaSec)+"**. Mau saya optimalkan untuk TikTok, WA, atau 2K?"};
     }
-    if(/cepat|fast|ngebut|lama|lambat|slow|lag|panas/.test(q)){
-      applyQuick(h.tier==="S"?"fast1080":"turbo");
-      var v2=L.analyzeVideo();
-      return isE?"Tuned for Tier "+h.tier+" ("+h.gpu+"): Virtual RAM ON, 1080p 60FPS Enhanced."+(v2?" Est: ~"+G.fn.fmtDur(v2.etaSec)+".":""):"Dioptimalkan untuk **Tier "+h.tier+"** ("+h.gpu+"): Virtual RAM aktif, 1080p 60FPS Enhanced agar render jauh lebih cepat."+(v2?" Estimasi: ~"+G.fn.fmtDur(v2.etaSec)+".":"");
+    if(/ingat|riwayat|history|memori|database|serap|belajar|kemarin|tadi/.test(q)){
+      var vc=Object.keys(L.mem.vocab||{}).length,vcnt=(L.mem.visions||[]).length,last=L.mem.pref.lastMode||(isE?"none yet":"belum ada");
+      return{topic:"memory",text:isE
+        ?"Stored locally on this device, "+name+":\n• Chat history: **"+L.mem.chat.length+" msgs** • Vocabulary: **"+vc+" terms**\n• Vision profiles: **"+vcnt+" clips** • Last mode: **"+last+"** • Calibrations: **"+(L.mem.bench.runs||0)+"x**."
+        :"Data lokal yang saya simpan di perangkat Anda, "+name+" 😊\n• Riwayat chat: **"+L.mem.chat.length+" pesan** • Kosa kata terserap: **"+vc+" kata**\n• Profil Vision tersimpan: **"+vcnt+" klip** • Favorit terakhir: **"+last+"** • Kalibrasi: **"+(L.mem.bench.runs||0)+"x**."};
     }
-    if(/2k|1440|youtube|master/.test(q)){
-      applyQuick("master2k");
-      return isE?"Switched to 2K Master Native (1440p 60FPS 24M) + Virtual RAM.":"Mode **Master 2K Native (1440p 60FPS 24M)** + Virtual RAM aktif."+(h.tier==="C"?" Catatan: perangkat Tier C butuh waktu render lebih lama.":"");
+
+    var mt=mRes&&mRes.match;
+    if(mt){
+      if(mt.act&&L.applyQuick)L.applyQuick(mt.act);
+      var vNow=L.analyzeVideo();
+      var etaNote=vNow?(isE?"New estimate: **~"+G.fn.fmtDur(vNow.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(vNow.etaSec)+"**. "):"";
+      var tierNote=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
+      return{topic:mt.id,text:(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,etaNote).replace(/\{tierNote\}/g,tierNote)};
     }
-    if(/spek|device|hp|pc|laptop|gpu|cpu|vram|ram|kuat/.test(q)){
-      return isE?"Device: "+h.form+" • Tier "+h.tier+" ("+h.cores+"C"+(h.ram?", "+h.ram+"GB":"")+") • GPU: "+h.gpu+" ("+(h.webgpu?"WebGPU":"WebGL2")+") • Queue: "+h.qMax+" • OPFS Free: "+(h.freeGB||"Auto")+" GB.":"Perangkat: **"+h.form+"** • **Tier "+h.tier+"** ("+h.cores+" Core"+(h.ram?", RAM "+h.ram+"GB":"")+") • GPU: **"+h.gpu+"** ("+(h.webgpu?"WebGPU":"WebGL2")+") • Queue: "+h.qMax+" • Virtual RAM Free: "+(h.freeGB||"Auto")+" GB.";
-    }
-    if(/analis|video|cek|estimasi|eta|waktu|rekom/.test(q)){
-      if(!v)return isE?"Select a video in step 1 first and I will inspect resolution, bitrate, type, and render ETA.":"Pilih video dulu di langkah 1, nanti saya bedah resolusi, bitrate, jenis konten, dan estimasi waktunya.";
-      return isE?"Video: "+v.ext+" "+v.w+"x"+v.h+" ("+v.sizeMB+" MB, "+v.mbps+" Mbps) • "+v.ori+" • Output: "+v.outW+"x"+v.outH+" "+v.outFps+"FPS • Est. Tier "+h.tier+": ~"+G.fn.fmtDur(v.etaSec)+".":"Video: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps • "+v.ori+") • Status: **"+v.qual+"** • Sumber: "+v.src+" • Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Estimasi Tier "+h.tier+": **~"+G.fn.fmtDur(v.etaSec)+"**.";
-    }
-    if(/ingat|riwayat|history|kemarin|tadi/.test(q)){
-      var last=L.mem.pref.lastMode||(isE?"none yet":"belum ada");
-      return isE?"Stored "+L.mem.chat.length+" local messages. Last mode: "+last+". Learned renders: "+(L.mem.bench.runs||0)+".":"Saya mengingat **"+L.mem.chat.length+" pesan lokal** di perangkat ini. Preferensi terakhir: **"+last+"**. Kalibrasi render tersimpan: **"+(L.mem.bench.runs||0)+"x**.";
-    }
-    return isE?"Live AI (100% local on /hd-tools). Try: 'check device', 'analyze video', 'fast 1080p', 'tiktok iphone', 'whatsapp hd', '2k master', or 'reset memory'.":"**Live AI** (100% lokal di `/hd-tools`). Ketik: **cek spek hp**, **analisa video**, **render cepat**, **tiktok iphone**, **whatsapp hd**, **mode 2k**, atau **reset memori**.";
+
+    return{topic:"absorbed",text:isE
+      ?"Thank you for asking, "+name+" 😊 I've absorbed your message into my local offline database. Could you share whether this is about **upload settings (TikTok/WA/2K)**, **video/device check**, or a **render issue**? I'm here to help step-by-step!"
+      :"Terima kasih pertanyaannya, "+name+" 😊 Saya sudah mencatat dan menyerap informasi ini ke database lokal saya. Agar solusi saya makin tepat, apakah ini terkait **setelan upload (TikTok/WA/Reels/2K)**, **analisa video & spek perangkat**, atau **kendala render**? Silakan pilih tombol cepat di bawah atau jelaskan sedikit lagi ya, saya siap bantu dengan sabar!"};
   }
 
-  L.applyQuick=applyQuick;L.reply=reply;
+  function calcDelay(q){
+    var base=2100+Math.min(2100,(q||"").length*32),jit=Math.floor(Math.random()*800);
+    return Math.max(2000,Math.min(5000,base+jit));
+  }
+
+  L.askAsync=async function(raw,onStage){
+    var dMs=calcDelay(raw),t1=Math.round(dMs*0.52),t2=dMs-t1;
+    if(onStage)onStage("research");
+    var pMatch=L.matchParallel(raw);
+    await new Promise(function(r){setTimeout(r,t1);});
+    if(onStage)onStage("typing");
+    var mRes=await pMatch,ans=buildAnswer(raw,mRes);
+    L.absorbVisitor(raw,ans.topic);
+    await new Promise(function(r){setTimeout(r,t2);});
+    return ans;
+  };
 })();
-      
