@@ -5,40 +5,64 @@
   var L=G.liveAI;
   function en(){return G.i18n&&G.i18n.isEn();}
 
+  function isDeviceQ(q){return /(cek|check|info|lihat|detect|deteksi).{0,14}(spek|device|hp|pc|laptop|gpu|cpu|ram|vram|perangkat)|\b(spek|spec|specs|tier|webgpu|vram|cpu|gpu)\b/i.test(q);}
+  function isVideoQ(q){return /(analis|analyze|bedah|cek|check|estimasi|eta|berapa lama|perkiraan).{0,16}(video|file|klip|clip|render|waktu|durasi)|\b(estimasi|eta|resolusi|bitrate)\b/i.test(q);}
+  function isMemoryQ(q){return /(apa yang|what do you).{0,16}(ingat|remember|simpan)|\b(riwayat|history|memori|memory|database|terserap)\b/i.test(q);}
+
   function buildAnswer(raw,mRes){
     var q=(raw||"").toLowerCase().trim(),h=L.hw,v=L.analyzeVideo(),isE=en();
     var name=L.mem.userName||(isE?"friend":"Kak");
 
     if(/hapus|reset|clear/.test(q)&&/chat|memori|memory|database|db/.test(q)){
-      L.mem.chat=[];L.mem.vocab={};L.mem.notes=[];L.mem.visions=[];L.mem.lastTopic="";L.saveMem();
+      L.clearMem();
       return{topic:"reset",text:isE?"All local chat & absorbed database memory has been cleared. How can I assist you today?":"Baik Kak, seluruh memori chat & data terserap di perangkat ini sudah dibersihkan. Ada yang bisa saya bantu hari ini? 😊"};
     }
-    if(/spek|device|hp|pc|laptop|tablet|gpu|cpu|vram|ram|kuat|tier/.test(q)){
+
+    var mt=mRes&&mRes.match,sc=(mRes&&mRes.score)||0;
+    var wantDev=isDeviceQ(q),wantVid=isVideoQ(q),wantMem=isMemoryQ(q);
+
+    if(mt&&sc>=7&&!wantDev&&!wantVid&&!wantMem){
+      var applied=mt.act&&L.applyQuick?L.applyQuick(mt.act):true;
+      var vNow=L.analyzeVideo();
+      var etaNote=vNow?(isE?"New estimate: **~"+G.fn.fmtDur(vNow.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(vNow.etaSec)+"**. "):"";
+      var tierNote=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
+      var outTxt=(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,etaNote).replace(/\{tierNote\}/g,tierNote);
+      if(mt.act&&!applied)outTxt+=(isE?"\n\n*(Render is currently running, so settings were kept locked to protect your active render. Apply after it finishes!)*":"\n\n*(Karena render sedang berlangsung, setelan tidak saya ubah dulu agar proses aktif tetap aman. Silakan pakai setelah render selesai ya!)*");
+      return{topic:mt.id,text:outTxt};
+    }
+
+    if(wantDev){
       return{topic:"device",text:isE
         ?"Live hardware check, "+name+":\n• Device: **"+h.form+" (Tier "+h.tier+")**\n• CPU & RAM: **"+h.cores+" Cores"+(h.ram?", "+h.ram+"GB RAM":"")+"**\n• GPU: **"+h.gpu+" ("+(h.webgpu?"WebGPU":"WebGL2")+")**\n• Queue: **"+h.qMax+"** • OPFS VRAM Free: **"+(h.freeGB||"Auto")+" GB**\n"+(h.tier==="S"||h.tier==="A"?"Strong enough for 1080p–2K 60FPS!":"Best sweet spot: 1080p 60FPS + Virtual RAM ON.")
         :"Baik "+name+", ini hasil pemeriksaan perangkat Anda secara real-time:\n• Perangkat: **"+h.form+" (Kelas Tier "+h.tier+")**\n• CPU & RAM: **"+h.cores+" Core"+(h.ram?", RAM "+h.ram+"GB":"")+"**\n• Grafis: **"+h.gpu+" ("+(h.webgpu?"WebGPU Aktif":"WebGL2")+")**\n• Antrean Optimal: **"+h.qMax+"** • Virtual RAM Bebas: **"+(h.freeGB||"Auto")+" GB**\n"+(h.tier==="S"||h.tier==="A"?"Perangkat Anda sangat mumpuni untuk 1080p hingga 2K 60 FPS!":"Sweet spot tercepat perangkat Anda: **1080p 60 FPS** + Virtual RAM aktif.")};
     }
-    if(/analis|video|cek video|estimasi|eta|waktu|vision|resolusi|bitrate/.test(q)){
+
+    if(wantVid){
       if(!v)return{topic:"video",text:isE?"Please select a video in Step 1 first, "+name+", so I can inspect resolution, bitrate, visual brightness/detail, and render ETA.":"Siap bantu bedah videonya, "+name+" 😊 Silakan pilih 1 video dulu di **Langkah 1**, nanti saya langsung membaca resolusi, bitrate, hasil Vision (cahaya/detail), serta estimasi waktu rendernya."};
       var vInfo=v.vis?(isE?"\n• Vision Scan: Light "+v.vis.luma+"% • Detail "+v.vis.edge+"% • Motion "+v.vis.mot+"%":"\n• Hasil Vision: Cahaya "+v.vis.luma+"% • Detail "+v.vis.edge+"% • Gerakan "+v.vis.mot+"%"):"";
+      var prevV=(L.mem.visions&&L.mem.visions.length>1)?L.mem.visions[L.mem.visions.length-2]:null;
+      var cmp=prevV?(isE?"\n• Previous clip memory: "+prevV.res+" ("+prevV.mbps+" Mbps)":"\n• Perbandingan klip sebelumnya: "+prevV.res+" ("+prevV.mbps+" Mbps)"):"";
       return{topic:"video",text:isE
-        ?"Video analysis ready, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Type: **"+v.ori+"** • Source: **"+v.src+"**"+vInfo+"\n• Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Est. (Tier "+h.tier+"): **~"+G.fn.fmtDur(v.etaSec)+"**."
-        :"Berikut hasil analisa detail video Anda, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Jenis: **"+v.ori+"** • Status: **"+v.qual+"** • Sumber: **"+v.src+"**"+vInfo+"\n• Target Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Estimasi Tier "+h.tier+": **~"+G.fn.fmtDur(v.etaSec)+"**. Mau saya optimalkan untuk TikTok, WA, atau 2K?"};
-    }
-    if(/ingat|riwayat|history|memori|database|serap|belajar|kemarin|tadi/.test(q)){
-      var vc=Object.keys(L.mem.vocab||{}).length,vcnt=(L.mem.visions||[]).length,last=L.mem.pref.lastMode||(isE?"none yet":"belum ada");
-      return{topic:"memory",text:isE
-        ?"Stored locally on this device, "+name+":\n• Chat history: **"+L.mem.chat.length+" msgs** • Vocabulary: **"+vc+" terms**\n• Vision profiles: **"+vcnt+" clips** • Last mode: **"+last+"** • Calibrations: **"+(L.mem.bench.runs||0)+"x**."
-        :"Data lokal yang saya simpan di perangkat Anda, "+name+" 😊\n• Riwayat chat: **"+L.mem.chat.length+" pesan** • Kosa kata terserap: **"+vc+" kata**\n• Profil Vision tersimpan: **"+vcnt+" klip** • Favorit terakhir: **"+last+"** • Kalibrasi: **"+(L.mem.bench.runs||0)+"x**."};
+        ?"Video analysis ready, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Type: **"+v.ori+"** • Source: **"+v.src+"**"+vInfo+cmp+"\n• Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Est. (Tier "+h.tier+"): **~"+G.fn.fmtDur(v.etaSec)+"**."
+        :"Berikut hasil analisa detail video Anda, "+name+":\n• File: **"+v.ext+" "+v.w+"x"+v.h+"** ("+v.sizeMB+" MB • "+v.mbps+" Mbps)\n• Jenis: **"+v.ori+"** • Status: **"+v.qual+"** • Sumber: **"+v.src+"**"+vInfo+cmp+"\n• Target Output: **"+v.outW+"x"+v.outH+" "+v.outFps+" FPS** • Estimasi Tier "+h.tier+": **~"+G.fn.fmtDur(v.etaSec)+"**. Mau saya optimalkan untuk TikTok, WA, atau 2K?"};
     }
 
-    var mt=mRes&&mRes.match;
+    if(wantMem){
+      var vc=Object.keys(L.mem.vocab||{}).length,visL=L.mem.visions||[],last=L.mem.pref.lastMode||(isE?"none yet":"belum ada");
+      var lastVis=visL.length?(" ("+visL[visL.length-1].res+", "+visL[visL.length-1].mbps+" Mbps)"):"";
+      var lastNote=(L.mem.notes&&L.mem.notes.length)?L.mem.notes[L.mem.notes.length-1].q:"";
+      return{topic:"memory",text:isE
+        ?"Stored locally on this device, "+name+":\n• Chat history: **"+L.mem.chat.length+" msgs** • Vocabulary: **"+vc+" terms**\n• Vision profiles: **"+visL.length+" clips**"+lastVis+"\n• Last preference: **"+last+"** • Calibrations: **"+(L.mem.bench.runs||0)+"x**"+(lastNote?"\n• Last note: \""+lastNote.slice(0,60)+"\"":"")
+        :"Data lokal yang saya simpan di perangkat Anda, "+name+" 😊\n• Riwayat chat: **"+L.mem.chat.length+" pesan** • Kosa kata terserap: **"+vc+" kata**\n• Profil Vision tersimpan: **"+visL.length+" klip**"+lastVis+"\n• Preferensi terakhir: **"+last+"** • Kalibrasi: **"+(L.mem.bench.runs||0)+"x**"+(lastNote?"\n• Catatan terakhir: \""+lastNote.slice(0,60)+"\"":"")};
+    }
+
     if(mt){
-      if(mt.act&&L.applyQuick)L.applyQuick(mt.act);
-      var vNow=L.analyzeVideo();
-      var etaNote=vNow?(isE?"New estimate: **~"+G.fn.fmtDur(vNow.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(vNow.etaSec)+"**. "):"";
-      var tierNote=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
-      return{topic:mt.id,text:(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,etaNote).replace(/\{tierNote\}/g,tierNote)};
+      var ok=mt.act&&L.applyQuick?L.applyQuick(mt.act):true;
+      var v2=L.analyzeVideo(),eN=v2?(isE?"New estimate: **~"+G.fn.fmtDur(v2.etaSec)+"**. ":"Estimasi baru video Anda: **~"+G.fn.fmtDur(v2.etaSec)+"**. "):"";
+      var tN=(h.tier==="S"||h.tier==="A")?(isE?"Tier "+h.tier+" handles this well":"Tier "+h.tier+" cukup kuat untuk mode ini"):(isE?"Tier "+h.tier+" may take longer":"Tier "+h.tier+" butuh waktu sedikit lebih sabar");
+      var txt=(isE?mt.enT:mt.idT).replace(/\{name\}/g,name).replace(/\{tier\}/g,h.tier).replace(/\{etaNote\}/g,eN).replace(/\{tierNote\}/g,tN);
+      if(mt.act&&!ok)txt+=(isE?"\n\n*(Render is active; settings locked until finished.)*":"\n\n*(Render sedang berjalan; setelan dikunci dulu sampai selesai ya.)*");
+      return{topic:mt.id,text:txt};
     }
 
     return{topic:"absorbed",text:isE
@@ -58,7 +82,7 @@
     await new Promise(function(r){setTimeout(r,t1);});
     if(onStage)onStage("typing");
     var mRes=await pMatch,ans=buildAnswer(raw,mRes);
-    L.absorbVisitor(raw,ans.topic);
+    if(ans.topic!=="reset")L.absorbVisitor(raw,ans.topic);
     await new Promise(function(r){setTimeout(r,t2);});
     return ans;
   };
