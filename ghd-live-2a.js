@@ -4,7 +4,7 @@
   var G=window.GiingHD;if(!G||!G.liveAI||!G.dom)return;
   var L=G.liveAI,dom=G.dom,wrk=null,wSeq=0,wMap={},idleTm=0;
 
-  var SLANG={vidio:"video",vid:"video",burem:"buram",hallo:"halo",helo:"halo",helooo:"halo",hii:"hi",heii:"hai",hey:"hai",woy:"halo",p:"halo",tt:"tiktok",ig:"instagram",wa:"whatsapp",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size",andro:"android"};
+  var SLANG={vidio:"video",vid:"video",burem:"buram",hallo:"halo",helo:"halo",helooo:"halo",hii:"hi",heii:"hai",hey:"hai",woy:"halo",p:"halo",ka:"kak",kaka:"kak",tt:"tiktok",ig:"instagram",fb:"facebook",wa:"whatsapp",medsos:"sosmed",donlot:"download",dwnload:"download",ilang:"hilang",patah2:"patah",kotak2:"kotak",gede:"besar",gmn:"gimana",knp:"kenapa",bgt:"banget",pke:"pakai",utk:"untuk",gak:"tidak",ga:"tidak",gk:"tidak",tdk:"tidak",nggak:"tidak",udh:"sudah",blm:"belum",bsa:"bisa",uk:"ukuran",sz:"size",andro:"android"};
 
   function fold(w){return w.replace(/(.)\1+/g,"$1");}
   function edit1(a,b){
@@ -21,24 +21,25 @@
       var w=raw[i],fw=fold(w),m=sl[w]||sl[fw]||w;
       toks.push(m);folds.push(fold(m));
     }
-    var s=toks.join(" "),fs=folds.join(" "),best=null,bs=0;
+    var s=toks.join(" "),fs=folds.join(" "),best=null,bs=0,bh=0;
     for(var a=0;a<db.length;a++){
-      var it=db[a],sc=0;
+      var it=db[a],sc=0,hits=0;
       for(var j=0;j<it.k.length;j++){
-        var kw=it.k[j],fkw=fold(kw);
-        if(kw.indexOf(" ")!==-1){if(s.indexOf(kw)!==-1||fs.indexOf(fkw)!==-1)sc+=it.w*2.2;}
+        var kw=it.k[j],fkw=fold(kw),matched=false;
+        if(kw.indexOf(" ")!==-1){if(s.indexOf(kw)!==-1||fs.indexOf(fkw)!==-1){sc+=it.w*2.4;matched=true;}}
         else{
           for(var t=0;t<toks.length;t++){
             var tk=toks[t],ft=folds[t];
-            if(tk===kw||ft===fkw)sc+=it.w*1.6;
-            else if(tk.length>=4&&kw.length>=4&&(tk.indexOf(kw)===0||ft.indexOf(fkw)===0))sc+=it.w*0.95;
-            else if(tk.length>=5&&kw.length>=5&&edit1(tk,kw))sc+=it.w*1.15;
+            if(tk===kw||ft===fkw){sc+=it.w*1.6;matched=true;break;}
+            else if(tk.length>=4&&kw.length>=4&&(tk.indexOf(kw)===0||ft.indexOf(fkw)===0)){sc+=it.w*0.95;matched=true;break;}
+            else if(tk.length>=5&&kw.length>=5&&edit1(tk,kw)){sc+=it.w*1.15;matched=true;break;}
           }
         }
+        if(matched)hits++;
       }
-      if(sc>bs){bs=sc;best=it;}
+      if(sc>bs||(sc===bs&&hits>bh)){bs=sc;bh=hits;best=it;}
     }
-    return{match:bs>=2?best:null,score:bs,norm:s};
+    return{match:bs>=2?best:null,score:bs,hits:bh,norm:s};
   }
 
   var wCode='var SL='+JSON.stringify(SLANG)+';'+fold.toString()+';'+edit1.toString()+';'+scoreCore.toString()+';self.onmessage=function(e){var r=scoreCore(e.data.q,e.data.db||[],SL);r.id=e.data.id;self.postMessage(r);};';
@@ -77,10 +78,10 @@
       dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
       if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
       setIos(true);L.mem.pref.lastMode="TikTok iPhone iOS";
-    }else if(mode==="tiktok_and"){
+    }else if(mode==="tiktok_and"||mode==="fb_reels"){
       dom.platformPreset.value="reels_60";dom.resMode.value="1080";dom.fpsMode.value="60";dom.bitrateMode.value="auto";
       if(tx){tx.value="enhanced";tx.dispatchEvent(new Event("change"));}
-      setIos(false);L.mem.pref.lastMode="TikTok / Reels Android 60FPS";
+      setIos(false);L.mem.pref.lastMode=mode==="fb_reels"?"Facebook / FB Reels 60FPS":"TikTok / Reels Android 60FPS";
     }else if(mode==="wa"){
       setIos(false);dom.platformPreset.value="wa_hd";dom.platformPreset.dispatchEvent(new Event("change"));
       L.mem.pref.lastMode="WhatsApp Status HD";
@@ -94,6 +95,10 @@
     }else if(mode==="fps60"){
       dom.fpsMode.value="60";if(dom.flowMode){dom.flowMode.value="ai60";dom.flowMode.dispatchEvent(new Event("change"));}
       L.mem.pref.lastMode="AI 60FPS Smooth";
+    }else if(mode==="fps90"){
+      setIos(false);dom.platformPreset.value="custom";dom.fpsMode.value="90";
+      if(tx){tx.value="native";tx.dispatchEvent(new Event("change"));}
+      L.mem.pref.lastMode="Full Master Native 90FPS";
     }else if(mode==="stab"){
       if(dom.stabMode){dom.stabMode.value="auto";dom.stabMode.dispatchEvent(new Event("change"));}
       L.mem.pref.lastMode="Stabilizer Auto";
