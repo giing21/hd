@@ -2,33 +2,41 @@
   "use strict";
   if(!/\/hd-tools/i.test(location.pathname))return;
   var G=window.GiingHD;if(!G||!G.liveAI||!G.liveAI.askAsync)return;
-  var L=G.liveAI,qLock=false,qPend=[],lastAnnSig="";
+  var L=G.liveAI,qLock=false,qPend=[],lastAnnSig="",unread=0;
   function en(){return G.i18n&&G.i18n.isEn();}
 
   var css=document.createElement("style");
-  css.textContent=".ghd-ai-fab{position:fixed;right:12px;bottom:76px;z-index:998;display:flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#e0f2fe;font:700 12px/1 sans-serif;box-shadow:0 6px 20px rgba(2,6,23,.65);cursor:pointer}.ghd-ai-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}.ghd-ai-panel{display:none;position:fixed;right:12px;bottom:min(122px,14dvh);width:min(344px,calc(100vw - 24px));max-height:min(64vh,calc(100dvh - 136px));z-index:999;background:#0f172a;border:1px solid #38bdf8;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.78);flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f1f5f9}.ghd-ai-panel.open{display:flex}.ghd-ai-hd{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:#162032;border-bottom:1px solid #2b384f;font-size:12px;flex-shrink:0}.ghd-ai-st{font-size:10.5px;color:#4ade80;margin-top:2px}.ghd-ai-log{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:110px;font-size:12px;line-height:1.48}.ghd-ai-m{padding:8px 10px;border-radius:12px;max-width:89%;word-break:break-word;white-space:pre-line}.ghd-ai-m.ai{align-self:flex-start;background:#1e293b;border:1px solid #334155;color:#e2e8f0}.ghd-ai-m.me{align-self:flex-end;background:#0369a1;color:#fff}.ghd-ai-typ{align-self:flex-start;padding:7px 10px;border-radius:11px;background:#162032;border:1px dashed #38bdf8;color:#7dd3fc;font-size:11.5px;font-style:italic}.ghd-ai-chips{display:flex;gap:5px;padding:6px 10px;overflow-x:auto;border-top:1px solid #1e293b;flex-shrink:0}.ghd-ai-chip{flex:0 0 auto;padding:5px 9px;border-radius:99px;border:1px solid #334155;background:#162032;color:#7dd3fc;font-size:11px;font-weight:600;cursor:pointer}.ghd-ai-bar{display:flex;gap:6px;padding:8px;background:#162032;border-top:1px solid #2b384f;flex-shrink:0}.ghd-ai-in{flex:1;padding:8px 10px;border-radius:9px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px}.ghd-ai-send{padding:0 12px;border:0;border-radius:9px;background:#7dd3fc;color:#041e2e;font-weight:700;font-size:12px;cursor:pointer}";
+  css.textContent=".ghd-ai-fab{position:fixed;right:12px;bottom:76px;z-index:998;display:flex;align-items:center;gap:6px;padding:9px 13px;border-radius:999px;border:1px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1e3a5f);color:#e0f2fe;font:700 12px/1 sans-serif;box-shadow:0 6px 20px rgba(2,6,23,.65);cursor:pointer}.ghd-ai-dot{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 8px #4ade80}.ghd-ai-bdg{display:none;min-width:17px;height:17px;padding:0 5px;border-radius:99px;background:#ef4444;color:#fff;font:800 10.5px/17px sans-serif;text-align:center}.ghd-ai-bdg.show{display:inline-block}.ghd-ai-panel{display:none;position:fixed;right:12px;bottom:min(122px,14dvh);width:min(344px,calc(100vw - 24px));max-height:min(64vh,calc(100dvh - 136px));z-index:999;background:#0f172a;border:1px solid #38bdf8;border-radius:16px;box-shadow:0 12px 32px rgba(0,0,0,.78);flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f1f5f9}.ghd-ai-panel.open{display:flex}.ghd-ai-hd{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;background:#162032;border-bottom:1px solid #2b384f;font-size:12px;flex-shrink:0}.ghd-ai-st{font-size:10.5px;color:#4ade80;margin-top:2px}.ghd-ai-log{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px;min-height:110px;font-size:12px;line-height:1.48}.ghd-ai-m{padding:8px 10px;border-radius:12px;max-width:89%;word-break:break-word;white-space:pre-line}.ghd-ai-m.ai{align-self:flex-start;background:#1e293b;border:1px solid #334155;color:#e2e8f0}.ghd-ai-m.me{align-self:flex-end;background:#0369a1;color:#fff}.ghd-ai-typ{align-self:flex-start;padding:7px 10px;border-radius:11px;background:#162032;border:1px dashed #38bdf8;color:#7dd3fc;font-size:11.5px;font-style:italic}.ghd-ai-chips{display:flex;gap:5px;padding:6px 10px;overflow-x:auto;border-top:1px solid #1e293b;flex-shrink:0}.ghd-ai-chip{flex:0 0 auto;padding:5px 9px;border-radius:99px;border:1px solid #334155;background:#162032;color:#7dd3fc;font-size:11px;font-weight:600;cursor:pointer}.ghd-ai-bar{display:flex;gap:6px;padding:8px;background:#162032;border-top:1px solid #2b384f;flex-shrink:0}.ghd-ai-in{flex:1;padding:8px 10px;border-radius:9px;border:1px solid #475569;background:#0f172a;color:#fff;font-size:12.5px}.ghd-ai-send{padding:0 12px;border:0;border-radius:9px;background:#7dd3fc;color:#041e2e;font-weight:700;font-size:12px;cursor:pointer}";
   document.head.appendChild(css);
 
   var CHIPS=[
     ["Analisa Video","Analyze Video","analisa video"],
     ["Cek Device","Check Device","cek spek hp"],
     ["Mode Cepat","Fast Mode","render cepat"],
+    ["60 FPS Mulus","60 FPS Smooth","naikkan 60fps"],
     ["TikTok iOS","TikTok iOS","tiktok iphone"],
     ["WA HD","WA HD","whatsapp hd"],
+    ["Kecilkan Size","Smaller Size","kecilkan ukuran file"],
     ["Cara Pakai","How to Use","cara pakai"]
   ];
 
   var fab=document.createElement("button");fab.type="button";fab.className="ghd-ai-fab";fab.setAttribute("aria-label","Live CS AI");
-  fab.innerHTML='<span class="ghd-ai-dot"></span><span>Live CS AI • Tier '+L.hw.tier+"</span>";
+  fab.innerHTML='<span class="ghd-ai-dot"></span><span>Live CS AI • Tier '+L.hw.tier+'</span><span id="ghd_aiBdg" class="ghd-ai-bdg"></span>';
   var pan=document.createElement("div");pan.className="ghd-ai-panel";pan.setAttribute("role","dialog");pan.setAttribute("aria-label","Live CS AI Chat");
   pan.innerHTML='<div class="ghd-ai-hd"><div><b style="color:#7dd3fc;">Live CS AI (Offline Local)</b><div id="ghd_aiSt" class="ghd-ai-st">● Online • Tier '+L.hw.tier+' ('+L.hw.cores+'C)</div></div><div><button id="ghd_aiClr" type="button" aria-label="Reset Chat" style="background:0;border:0;color:#cbd5e1;font-size:11px;cursor:pointer;margin-right:6px;">Reset</button><button id="ghd_aiX" type="button" aria-label="Close Live CS" style="background:0;border:0;color:#cbd5e1;font-size:16px;cursor:pointer;padding:0 4px;">✕</button></div></div><div id="ghd_aiLog" class="ghd-ai-log" aria-live="polite"></div><div id="ghd_aiChips" class="ghd-ai-chips"></div><form id="ghd_aiF" class="ghd-ai-bar"><input id="ghd_aiIn" class="ghd-ai-in" type="text" placeholder="Tanya CS Live AI..." aria-label="Chat CS Live AI" autocomplete="off" /><button type="submit" class="ghd-ai-send">Kirim</button></form>';
   document.body.appendChild(fab);document.body.appendChild(pan);
 
-  var log=document.getElementById("ghd_aiLog"),inp=document.getElementById("ghd_aiIn"),stEl=document.getElementById("ghd_aiSt"),chipBox=document.getElementById("ghd_aiChips");
-  function fmt(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");}
+  var log=document.getElementById("ghd_aiLog"),inp=document.getElementById("ghd_aiIn"),stEl=document.getElementById("ghd_aiSt"),chipBox=document.getElementById("ghd_aiChips"),bdg=document.getElementById("ghd_aiBdg");
+  function fmt(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>").replace(/\*([^*\n]+)\*/g,"<em>$1</em>");}
   function setSt(t){if(stEl)stEl.textContent=t;}
+  function setBdg(n){unread=Math.max(0,n);if(!bdg)return;bdg.textContent=unread>9?"9+":String(unread);bdg.classList.toggle("show",unread>0);}
   function idleSt(){var vc=Object.keys(L.mem.vocab||{}).length;setSt("● Online • Tier "+L.hw.tier+" ("+L.hw.cores+"C)"+(vc?" • DB "+vc+(en()?" terms":" kata"):""));}
-  function addMsg(role,txt,save){var d=document.createElement("div");d.className="ghd-ai-m "+role;d.innerHTML=fmt(txt);log.appendChild(d);log.scrollTop=log.scrollHeight;if(save){L.mem.chat.push({r:role,t:txt,at:Date.now()});L.saveMem();}}
+  function addMsg(role,txt,save){
+    var d=document.createElement("div");d.className="ghd-ai-m "+role;d.innerHTML=fmt(txt);
+    log.appendChild(d);log.scrollTop=log.scrollHeight;
+    if(save){L.mem.chat.push({r:role,t:txt,at:Date.now()});L.saveMem();}
+    if(role==="ai"&&!pan.classList.contains("open"))setBdg(unread+1);
+  }
   function renderChips(){
     var isE=en();chipBox.innerHTML="";
     CHIPS.forEach(function(c){
@@ -44,20 +52,22 @@
   }
   syncLang();
 
-  if(L.mem.chat&&L.mem.chat.length){L.mem.chat.slice(-12).forEach(function(m){addMsg(m.r,m.t,false);});}
-  else{addMsg("ai",en()?"Hello! Welcome to **AI HD Video Studio** 😊 I'm your local offline CS assistant. Detected **"+L.hw.form+" (Tier "+L.hw.tier+")**. Select a video or ask anything!":"Halo Kak! Selamat datang di **AI HD Video Studio** 😊 Saya asisten CS lokal (offline) Anda. Terdeteksi **"+L.hw.form+" (Tier "+L.hw.tier+")**. Silakan pilih video atau tanyakan kendala apa pun, saya siap bantu dengan sabar!",true);}
+  if(L.mem.chat&&L.mem.chat.length){L.mem.chat.slice(-12).forEach(function(m){var d=document.createElement("div");d.className="ghd-ai-m "+m.r;d.innerHTML=fmt(m.t);log.appendChild(d);});log.scrollTop=log.scrollHeight;}
+  else{var gTxt=en()?"Hello! Welcome to **AI HD Video Studio** 😊 I'm your local offline CS assistant. Detected **"+L.hw.form+" (Tier "+L.hw.tier+")**. Select a video or ask anything!":"Halo Kak! Selamat datang di **AI HD Video Studio** 😊 Saya asisten CS lokal (offline) Anda. Terdeteksi **"+L.hw.form+" (Tier "+L.hw.tier+")**. Silakan pilih video atau tanyakan kendala apa pun, saya siap bantu dengan sabar!";var d0=document.createElement("div");d0.className="ghd-ai-m ai";d0.innerHTML=fmt(gTxt);log.appendChild(d0);L.mem.chat.push({r:"ai",t:gTxt,at:Date.now()});L.saveMem();}
 
   async function processQueue(){
     if(qLock||!qPend.length)return;qLock=true;
     while(qPend.length){
-      var q=qPend.shift(),typ=document.createElement("div");typ.className="ghd-ai-typ";
+      var item=qPend.shift(),myEp=L.epoch||1,typ=document.createElement("div");typ.className="ghd-ai-typ";
       typ.textContent=en()?"CS AI is researching your question...":"CS AI sedang meneliti pertanyaan Anda...";
       log.appendChild(typ);log.scrollTop=log.scrollHeight;
-      var ans=await L.askAsync(q,function(stage){
+      var ans=await L.askAsync(item,function(stage){
+        if((L.epoch||1)!==myEp)return;
         if(stage==="research"){setSt(en()?"● Researching answer...":"● Sedang meneliti jawaban...");typ.textContent=en()?"CS AI is analyzing request & device...":"CS AI sedang meneliti permintaan & perangkat...";}
         else if(stage==="typing"){setSt(en()?"● Typing reply...":"● Sedang mengetik balasan...");typ.textContent=en()?"CS AI is typing a reply...":"CS AI sedang menyusun balasan terbaik...";}
       });
       if(typ.parentNode)typ.parentNode.removeChild(typ);
+      if(!ans||(L.epoch||1)!==myEp){idleSt();continue;}
       addMsg("ai",ans.text,true);idleSt();
     }
     qLock=false;
@@ -68,9 +78,10 @@
     if(qPend.length>=3){addMsg("ai",en()?"Please wait a moment, I'm finishing your previous questions first 😊":"Mohon tunggu sebentar ya Kak, saya selesaikan pertanyaan sebelumnya dulu 😊",false);return;}
     addMsg("me",s,true);qPend.push(s);processQueue();
   }
-  fab.addEventListener("click",function(){syncLang();pan.classList.toggle("open");if(pan.classList.contains("open"))log.scrollTop=log.scrollHeight;});
+  fab.addEventListener("click",function(){syncLang();pan.classList.toggle("open");if(pan.classList.contains("open")){setBdg(0);log.scrollTop=log.scrollHeight;}});
   document.getElementById("ghd_aiX").addEventListener("click",function(){pan.classList.remove("open");});
-  document.getElementById("ghd_aiClr").addEventListener("click",function(){log.innerHTML="";qPend.length=0;L.clearMem();addMsg("ai",en()?"Chat & local memory cleared. Ready to assist!":"Memori chat & database lokal sudah dibersihkan. Siap membantu lagi Kak! 😊",true);idleSt();});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&pan.classList.contains("open"))pan.classList.remove("open");});
+  document.getElementById("ghd_aiClr").addEventListener("click",function(){log.innerHTML="";qPend.length=0;lastAnnSig="";L.clearMem();setBdg(0);addMsg("ai",en()?"Chat & local memory cleared. Ready to assist!":"Memori chat & database lokal sudah dibersihkan. Siap membantu lagi Kak! 😊",true);idleSt();});
   document.getElementById("ghd_aiF").addEventListener("submit",function(e){e.preventDefault();var v=inp.value;inp.value="";send(v);});
   var langBtn=document.querySelector(".ghd-lang-btn");if(langBtn)langBtn.addEventListener("click",function(){setTimeout(syncLang,40);});
 
