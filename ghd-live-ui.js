@@ -2,7 +2,7 @@
   "use strict";
   if(!/\/hd-tools/i.test(location.pathname))return;
   var G=window.GiingHD;if(!G||!G.liveAI||!G.liveAI.askAsync)return;
-  var L=G.liveAI,qLock=false,qPend=[],lastAnnSig="",unread=0;
+  var L=G.liveAI,qLock=false,qPend=[],lastAnnSig="",unread=0,sessGreeted=false;
   function en(){return G.i18n&&G.i18n.isEn();}
 
   var css=document.createElement("style");
@@ -14,9 +14,9 @@
     ["Cek Device","Check Device","cek spek hp"],
     ["Mode Cepat","Fast Mode","render cepat"],
     ["60 FPS Mulus","60 FPS Smooth","naikkan 60fps"],
+    ["TikTok Android","TikTok Android","tiktok android"],
     ["TikTok iOS","TikTok iOS","tiktok iphone"],
     ["WA HD","WA HD","whatsapp hd"],
-    ["Kecilkan Size","Smaller Size","kecilkan ukuran file"],
     ["Cara Pakai","How to Use","cara pakai"]
   ];
 
@@ -32,12 +32,37 @@
   function setSt(t){if(stEl)stEl.textContent=t;}
   function setBdg(n){unread=Math.max(0,n);if(!bdg)return;bdg.textContent=unread>9?"9+":String(unread);bdg.classList.toggle("show",unread>0);}
   function idleSt(){
-    var vc=Object.keys(L.mem.vocab||{}).length,rc=(L.mem.rules||[]).length;
-    setSt("● Online • Tier "+L.hw.tier+" ("+L.hw.cores+"C)"+(vc?" • DB "+vc+(en()?"w":" kata"):"")+(rc?" • "+rc+(en()?" rules":" aturan"):""));
+    var vc=Object.keys(L.mem.vocab||{}).length,rc=(L.mem.rules||[]).length,tc=L.getTimeCtx(en());
+    setSt("● Online "+tc.timeStr+" • Tier "+L.hw.tier+" ("+L.hw.cores+"C)"+(vc?" • DB "+vc+(en()?"w":" kata"):"")+(rc?" • "+rc+(en()?"r":" aturan"):""));
+  }
+  function makeGreet(returning){
+    var isE=en(),tc=L.getTimeCtx(isE),nm=L.mem.userName||(isE?"friend":"Kak");
+    if(returning){
+      return isE
+        ?tc.greet+", "+nm+"! ("+tc.timeStr+") 😊 Welcome back to **AI HD Video Studio** on **"+L.hw.form+" (Tier "+L.hw.tier+")**. Ready to enhance another video?"
+        :tc.greet+", "+nm+"! ("+tc.timeStr+") 😊 Senang bertemu kembali di **AI HD Video Studio** ("+L.hw.form+" • Tier "+L.hw.tier+"). Ada video baru yang mau dijernihkan "+tc.part+" ini?";
+    }
+    return isE
+      ?tc.greet+", "+nm+"! ("+tc.timeStr+") 😊 Welcome to **AI HD Video Studio**. I'm your local offline CS assistant on **"+L.hw.form+" (Tier "+L.hw.tier+")**. Select a video or ask me anything!"
+      :tc.greet+", "+nm+"! ("+tc.timeStr+") 😊 Selamat datang di **AI HD Video Studio**. Saya asisten CS lokal (offline) Anda di **"+L.hw.form+" (Tier "+L.hw.tier+")**. Silakan pilih video atau tanyakan kendala apa pun, saya siap bantu dengan sabar!";
+  }
+  function greetOnOpen(){
+    if(sessGreeted)return;sessGreeted=true;
+    var hasHist=L.mem.chat&&L.mem.chat.length>0;
+    var lastAt=hasHist?(L.mem.chat[L.mem.chat.length-1].at||0):0;
+    if(!hasHist||(Date.now()-lastAt)>600000){
+      var typ=document.createElement("div");typ.className="ghd-ai-typ";
+      typ.textContent=en()?"CS AI is greeting you...":"CS AI sedang menyapa Anda...";
+      log.appendChild(typ);scrollEnd();
+      setTimeout(function(){
+        if(typ.parentNode)typ.parentNode.removeChild(typ);
+        addMsg("ai",makeGreet(hasHist),true);idleSt();
+      },420);
+    }
   }
   function setOpen(on){
     pan.classList.toggle("open",on);fab.classList.toggle("hide",on);
-    if(on){syncLang();setBdg(0);scrollEnd();}
+    if(on){syncLang();setBdg(0);scrollEnd();greetOnOpen();}
   }
   function addMsg(role,txt,save){
     var d=document.createElement("div");d.className="ghd-ai-m "+role;d.innerHTML=fmt(txt);
@@ -60,8 +85,10 @@
   }
   syncLang();
 
-  if(L.mem.chat&&L.mem.chat.length){L.mem.chat.slice(-12).forEach(function(m){var d=document.createElement("div");d.className="ghd-ai-m "+m.r;d.innerHTML=fmt(m.t);log.appendChild(d);});scrollEnd();}
-  else{var gTxt=en()?"Hello! Welcome to **AI HD Video Studio** 😊 I'm your local offline CS assistant. Detected **"+L.hw.form+" (Tier "+L.hw.tier+")**. Select a video or ask anything!":"Halo Kak! Selamat datang di **AI HD Video Studio** 😊 Saya asisten CS lokal (offline) Anda. Terdeteksi **"+L.hw.form+" (Tier "+L.hw.tier+")**. Silakan pilih video atau tanyakan kendala apa pun, saya siap bantu dengan sabar!";var d0=document.createElement("div");d0.className="ghd-ai-m ai";d0.innerHTML=fmt(gTxt);log.appendChild(d0);L.mem.chat.push({r:"ai",t:gTxt,at:Date.now()});L.saveMem();}
+  if(L.mem.chat&&L.mem.chat.length){
+    L.mem.chat.slice(-12).forEach(function(m){var d=document.createElement("div");d.className="ghd-ai-m "+m.r;d.innerHTML=fmt(m.t);log.appendChild(d);});
+    scrollEnd();
+  }
 
   async function processQueue(){
     if(qLock||!qPend.length)return;qLock=true;
@@ -89,7 +116,7 @@
   fab.addEventListener("click",function(){setOpen(true);});
   document.getElementById("ghd_aiX").addEventListener("click",function(){setOpen(false);});
   document.addEventListener("keydown",function(e){if(e.key==="Escape"&&pan.classList.contains("open"))setOpen(false);});
-  document.getElementById("ghd_aiClr").addEventListener("click",function(){log.innerHTML="";qPend.length=0;lastAnnSig="";L.clearMem();setBdg(0);addMsg("ai",en()?"Chat & local memory cleared. Ready to assist!":"Memori chat & database lokal sudah dibersihkan. Siap membantu lagi Kak! 😊",true);idleSt();});
+  document.getElementById("ghd_aiClr").addEventListener("click",function(){log.innerHTML="";qPend.length=0;lastAnnSig="";sessGreeted=true;L.clearMem();setBdg(0);addMsg("ai",makeGreet(false),true);idleSt();});
   document.getElementById("ghd_aiF").addEventListener("submit",function(e){e.preventDefault();var v=inp.value;inp.value="";send(v);});
   var langBtn=document.querySelector(".ghd-lang-btn");if(langBtn)langBtn.addEventListener("click",function(){setTimeout(syncLang,40);});
 
